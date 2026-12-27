@@ -196,6 +196,13 @@ describe('nutrition', () => {
     expect(toFood({ code: '1', product_name: 'Oats', nutriments: { 'energy-kcal_100g': 370, proteins_100g: '11.5' }, serving_quantity: '40' })).toMatchObject({ per100: { kcal: 370, p: 11.5, f: 0 }, servings: [{ g: 40 }, { g: 100 }] })
     expect(toFood({ code: '1', product_name: 'kJ only', nutriments: { energy_100g: 418.4 } })!.per100.kcal).toBe(100)
     expect(toFood({ code: '1', product_name: 'No energy', nutriments: {} })).toBeNull()
+    const named = (brands: string | string[], serving_size: string) => {
+      const f = toFood({ code: '1', product_name: 'X', brands, serving_size, serving_quantity: 150, nutriments: { 'energy-kcal_100g': 90 } })!
+      return [f.brand, f.servings[0].label]
+    }
+    expect(named(['xx:milbona'], '1 container (150 g)')).toEqual(['Milbona', '1 container'])
+    expect(named('Mars UK, Snickers', '50 g')).toEqual(['Mars UK', '1 serving'])
+    expect(named([], '')).toEqual([undefined, '1 serving'])
   })
 })
 

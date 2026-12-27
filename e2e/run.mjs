@@ -40,13 +40,13 @@ const say = (s) => { step = s; console.log('·', s) }
 
 async function open(scheme = 'dark') {
   const ctx = await browser.newContext({ ...devices['iPhone 15'], defaultBrowserType: undefined, colorScheme: scheme, permissions: ['camera', 'clipboard-read', 'clipboard-write'], locale: 'en-GB', timezoneId: 'Europe/London' })
-  await ctx.route('https://world.openfoodfacts.org/**', async (r) => {
+  await ctx.route('https://*.openfoodfacts.org/**', async (r) => {
     const product = { code: '5000159461122', product_name: 'Test Bar', brands: 'Acme', serving_quantity: 50, serving_size: '50 g', nutriments: { 'energy-kcal_100g': 480, proteins_100g: 9, carbohydrates_100g: 60, fat_100g: 23, fiber_100g: 2 } }
     const url = r.request().url()
     if (url.includes('/product/')) return r.fulfill({ json: { product }, headers: { 'access-control-allow-origin': '*' } })
-    if (url.includes('search_terms=slow')) await new Promise((done) => setTimeout(done, 700))
-    if (url.includes('search_terms=fail')) return r.fulfill({ status: 503, body: 'down', headers: { 'access-control-allow-origin': '*' } })
-    return r.fulfill({ json: { products: [product, { code: '2', nutriments: {} }] }, headers: { 'access-control-allow-origin': '*' } })
+    if (url.includes('q=slow')) await new Promise((done) => setTimeout(done, 700))
+    if (url.includes('q=fail')) return r.fulfill({ status: 503, body: 'down', headers: { 'access-control-allow-origin': '*' } })
+    return r.fulfill({ json: { hits: [{ ...product, brands: ['xx:acme'] }, { code: '2', nutriments: {} }] }, headers: { 'access-control-allow-origin': '*' } })
   })
   const page = await ctx.newPage()
   page.setDefaultTimeout(process.env.SLOW ? 20000 : 8000)
