@@ -1,0 +1,102 @@
+# Builds the iPhone app on a Mac and opens it in a simulator.
+# Run it by hand with "Send to TestFlight" ticked to put it on your phone. The README lists what that needs.
+name: iPhone app
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'capacitor.config.json', '.github/workflows/ios.yml']
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: Send to TestFlight
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run ios:sync
+      - name: Build for the simulator
+        working-directory: ios/App
+        run: |
+          set -o pipefail
+          xcodebuild build -project App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO \
+            | grep -E "error:|warning: .*(Plugin|Forge)|BUILD "
+      - name: Open it in a simulator
+        run: |
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | test("^iPhone"))] | last | .udid')
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" ios/App/build/Build/Products/Debug-iphonesimulator/App.app
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' ios/App/build/Build/Products/Debug-iphonesimulator/App.app/Info.plist)
+          xcrun simctl launch "$phone" "$bundle"
+          sleep 12
+          xcrun simctl io "$phone" screenshot simulator.png
+          xcrun simctl spawn "$phone" launchctl list | grep "$bundle"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: simulator
+          path: simulator.png
+          retention-days: 7
+
+  testflight:
+    if: github.event_name == 'workflow_dispatch' && inputs.testflight
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+      ISSUER: ${{ secrets.APP_STORE_ISSUER_ID }}
+      BUNDLE: ${{ vars.BUNDLE_ID }}
+    steps:
+      - name: Check the Apple details are set
+        run: |
+          for name in TEAM KEY_ID ISSUER BUNDLE; do
+            [ -n "${!name}" ] || { echo "::error::$name is empty. See 'TestFlight' in the README."; exit 1; }
+          done
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run ios:sync
+      - name: Archive and upload
+        working-directory: ios/App
+        env:
+          KEY: ${{ secrets.APP_STORE_KEY }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s' "$KEY" > "$key")
+          # Changed in the project, not on the command line, so the bundled packages keep their own IDs.
+          sed -i '' "s/PRODUCT_BUNDLE_IDENTIFIER = .*;/PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE;/" App.xcodeproj/project.pbxproj
+          sign=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          xcodebuild archive -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Forge.xcarchive" "${sign[@]}" \
+            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+          plutil -create xml1 "$RUNNER_TEMP/export.plist"
+          plutil -insert method -string app-store-connect "$RUNNER_TEMP/export.plist"
+          plutil -insert destination -string upload "$RUNNER_TEMP/export.plist"
+          plutil -insert signingStyle -string automatic "$RUNNER_TEMP/export.plist"
+          plutil -insert teamID -string "$TEAM" "$RUNNER_TEMP/export.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Forge.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" "${sign[@]}"

@@ -1,0 +1,82 @@
+# Forge
+
+A gym and food log for your iPhone. Everything you log stays on the phone: there's no account and no server.
+
+## Put it on your phone
+
+1. Open the app's web address in **Safari**.
+2. Tap **Share**, then **Add to Home Screen**.
+3. Open Forge from the new icon and tap **Set my goal**.
+
+It opens full screen and works without signal. Always use the icon rather than the Safari tab, because iPhones keep separate data for each.
+
+## What it does
+
+| | |
+|---|---|
+| **Training** | A weekly plan for your goal, days, time and equipment. Log sets with last time's numbers beside you, a rest timer, warm-ups, supersets, a plate calculator and swaps. It tells you when to add weight. |
+| **Exercises** | 117 exercises, each with a moving demo, steps, the common mistake and a YouTube search. Add your own too. |
+| **Food** | Calories, protein, carbs, fat and fibre. Search everyday foods, scan barcodes, save meals, and see what fits what's left today. |
+| **Progress** | Weight trend, strength on each lift, sets per muscle, measurements and photos. After two weeks of logging it works out the calories you really burn. |
+| **Apple Health** | Steps, active energy, sleep, resting heart rate, weight and workouts. |
+| **Apple Music** | Opens Music or your saved playlists. The iPhone app version has play, pause, skip and playlists built in. |
+| **Your data** | Bring your history from Hevy, back up to a file, or export a spreadsheet. |
+
+## Web app or iPhone app
+
+The same code makes both. Apple only lets installed iPhone apps read Health directly or control Music, so that's the difference:
+
+| | Web app | iPhone app |
+|---|---|---|
+| Cost | Free | Free with a Mac, or $99 a year for TestFlight |
+| Apple Health | A shortcut copies today's numbers and you paste them in | Syncs both ways by itself |
+| Apple Music | Opens the Music app | Controls inside Forge |
+| Rest timer alert | While Forge is open | Also when the phone is locked |
+| Backup | You save a file | A daily copy in the Files app |
+
+To move from one to the other, use **You > Backup and import**: save a backup in the old one and restore it in the new one.
+
+### iPhone app with a Mac
+
+You need a Mac with Xcode and Node 24.
+
+1. Run `npm ci`, then `npm run ios:sync`, then `npx cap open ios`.
+2. In Xcode, select **App**, then **Signing & Capabilities**. Choose your team and change the bundle identifier to something only you would use, such as `com.yourname.forge`.
+3. Plug in your iPhone and press Run.
+
+With a free Apple ID the app stops opening after 7 days, until you press Run again. Your data stays. If Xcode says your team can't use HealthKit, you need the paid Apple Developer Program.
+
+### TestFlight
+
+This needs the Apple Developer Program ($99 a year) but no Mac. **This route hasn't been tried yet**, because it needs your Apple account.
+
+1. In [App Store Connect](https://appstoreconnect.apple.com), create an app with your own bundle ID, with HealthKit switched on for that ID.
+2. Under **Users and Access > Integrations**, make an API key with the Admin role.
+3. In this repository's **Settings > Secrets and variables > Actions**, add the secrets `APPLE_TEAM_ID`, `APP_STORE_KEY_ID`, `APP_STORE_ISSUER_ID` and `APP_STORE_KEY` (the text of the .p8 file), and the variable `BUNDLE_ID`.
+4. In **Actions > iPhone app > Run workflow**, tick **Send to TestFlight**.
+
+## Back up your data
+
+Deleting the icon from your home screen deletes the web app's data. Save a backup to iCloud Drive now and then, from **You > Backup and import**.
+
+## Working on the code
+
+Needs Node 24.
+
+```
+npm ci
+npm run dev      # run it locally
+npm test         # sums, plans, importers
+npm run build
+npm run e2e      # uses the built app like a person would (needs Playwright)
+npm run ios:sync # copy the build into the Xcode project
+```
+
+Every change to `main` is tested and then goes online by itself.
+
+- `src/screens`: one file per tab
+- `src/lib`: training, nutrition, Health and storage
+- `src/data`: exercises, foods and demo poses
+- `ios/App/App/*Plugin.swift`: Apple Health, Music and Files
+
+Packaged food data comes from [Open Food Facts](https://world.openfoodfacts.org), under the Open Database Licence. A search or a scan sends only the words or the barcode. Forge gives general fitness guidance, not medical advice.

@@ -1,0 +1,23 @@
+.fig { display: block; width: 100%; height: auto; color: var(--text); overflow: visible; }
+/* Stills are cropped, so whatever falls outside stays hidden. */
+.fig.still { overflow: hidden; }
+.fig path, .fig circle { vector-effect: none; }
+.fig-floor { stroke: var(--line); stroke-width: 1.5; fill: none; }
+.fig-prop { stroke: var(--fig-prop); stroke-width: 5; stroke-linecap: round; fill: none; }
+.fig-ring { stroke: var(--fig-prop); stroke-width: 4; fill: none; }
+.fig-cable { stroke: var(--text-3); stroke-width: 1.5; fill: none; }
+.fig-limb { stroke: currentColor; stroke-width: 8.5; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.fig-limb.far { opacity: 0.35; }
+.fig-torso { stroke: currentColor; stroke-width: 13; stroke-linecap: round; fill: none; }
+.fig-trunk { fill: currentColor; stroke: currentColor; stroke-width: 8; stroke-linejoin: round; }
+.fig-limb.on, .fig-torso.on, .fig-trunk.on { stroke: var(--red); }
+.fig-trunk.on { fill: var(--red); }
+.fig-spot { fill: var(--red); }
+.fig-head { fill: currentColor; }
+.fig-head.ringed { stroke: var(--surface); stroke-width: 2; }
+/* A surface-coloured edge keeps the near arm readable where it crosses the body. */
+.fig-front .fig-limb { paint-order: stroke; filter: drop-shadow(0 0 0.8px var(--surface)) drop-shadow(0 0 0.8px var(--surface)); }
+.fig-plate { stroke: var(--blue); stroke-width: 5; fill: none; }
+.fig-iron { fill: var(--blue); }
+.fig-grip { stroke: var(--blue); stroke-width: 3.5; stroke-linecap: round; fill: none; }
+.fig-grip.thick { stroke-width: 6; }
