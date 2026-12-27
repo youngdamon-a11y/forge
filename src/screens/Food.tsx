@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Confirm, Empty, Field, Icon, IconButton, Meter, NumInput, Section, Seg, Sheet, Top, toast } from '../components/ui'
 import { Scanner } from '../components/Scanner'
 import { FOODS } from '../data/foods'
@@ -310,6 +310,13 @@ function NewFood({ name, barcode, onSaved, onClose }: { name: string; barcode?: 
 
 type Tab = 'recent' | 'meals' | 'mine'
 
+interface Online {
+  q: string
+  state: 'busy' | 'done' | 'failed'
+  items: Food[]
+  error?: string
+}
+
 export function AddFoodScreen({ route }: { route: Route }) {
   const date = route.query.get('d') ?? dayKey()
   const meal = (route.query.get('m') as Meal) ?? mealNow()
@@ -322,7 +329,8 @@ export function AddFoodScreen({ route }: { route: Route }) {
   const [scan, setScan] = useState(route.query.has('scan'))
   const [quick, setQuick] = useState(false)
   const [making, setMaking] = useState<{ barcode?: string } | null>(null)
-  const [online, setOnline] = useState<{ q: string; state: 'busy' | 'done' | 'failed'; items: Food[]; error?: string } | null>(null)
+  const [online, setOnline] = useState<Online | null>(null)
+  const latest = useRef(0)
   const [dropMeal, setDropMeal] = useState<SavedMeal | null>(null)
   const label = MEALS.find((m) => m.id === meal)!.label.toLowerCase()
 
@@ -358,11 +366,14 @@ export function AddFoodScreen({ route }: { route: Route }) {
   }
   const search = async () => {
     const term = q.trim()
-    setOnline({ q: term, state: 'busy', items: [] })
+    const turn = ++latest.current
+    // On a slow connection an old answer can arrive after you've typed something else.
+    const show = (next: Online) => turn === latest.current && setOnline(next)
+    show({ q: term, state: 'busy', items: [] })
     try {
-      setOnline({ q: term, state: 'done', items: await searchProducts(term) })
+      show({ q: term, state: 'done', items: await searchProducts(term) })
     } catch (e) {
-      setOnline({ q: term, state: 'failed', items: [], error: (e as Error).message })
+      show({ q: term, state: 'failed', items: [], error: (e as Error).message })
     }
   }
   const scanned = async (code: string) => {
@@ -394,7 +405,7 @@ export function AddFoodScreen({ route }: { route: Route }) {
       <form className="row" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (q.trim()) void search() }}>
         <div className="search grow">
           <Icon name="search" />
-          <input className="input" type="search" enterKeyHint="search" placeholder="Search food" aria-label="Search food" value={q} onChange={(e) => { setQ(e.target.value); setOnline(null) }} />
+          <input className="input" type="search" enterKeyHint="search" placeholder="Search food" aria-label="Search food" value={q} onChange={(e) => { setQ(e.target.value); setOnline(null); latest.current++ }} />
         </div>
         <IconButton name="barcode" label="Scan a barcode" className="fill" onClick={() => setScan(true)} />
       </form>

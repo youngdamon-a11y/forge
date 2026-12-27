@@ -1,6 +1,6 @@
 // Walks through the built app at iPhone size and fails on any broken step or console error.
 // Usage: npm run build && npm run e2e
-// SHOTS=folder saves screenshots. APP_URL=https://... tests a copy that's already online.
+// SHOTS=folder saves screenshots. SLOW=4 runs at a quarter of the speed, like an older phone. APP_URL=https://... tests a copy that's already online.
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -40,15 +40,17 @@ const say = (s) => { step = s; console.log('·', s) }
 
 async function open(scheme = 'dark') {
   const ctx = await browser.newContext({ ...devices['iPhone 15'], defaultBrowserType: undefined, colorScheme: scheme, permissions: ['camera', 'clipboard-read', 'clipboard-write'], locale: 'en-GB', timezoneId: 'Europe/London' })
-  await ctx.route('https://world.openfoodfacts.org/**', (r) => {
+  await ctx.route('https://world.openfoodfacts.org/**', async (r) => {
     const product = { code: '5000159461122', product_name: 'Test Bar', brands: 'Acme', serving_quantity: 50, serving_size: '50 g', nutriments: { 'energy-kcal_100g': 480, proteins_100g: 9, carbohydrates_100g: 60, fat_100g: 23, fiber_100g: 2 } }
     const url = r.request().url()
     if (url.includes('/product/')) return r.fulfill({ json: { product }, headers: { 'access-control-allow-origin': '*' } })
+    if (url.includes('search_terms=slow')) await new Promise((done) => setTimeout(done, 700))
     if (url.includes('search_terms=fail')) return r.fulfill({ status: 503, body: 'down', headers: { 'access-control-allow-origin': '*' } })
     return r.fulfill({ json: { products: [product, { code: '2', nutriments: {} }] }, headers: { 'access-control-allow-origin': '*' } })
   })
   const page = await ctx.newPage()
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(process.env.SLOW ? 20000 : 8000)
+  if (process.env.SLOW) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) })
   page.on('pageerror', (e) => errors.push(`${step}: ${e.message}`))
   page.on('console', (m) => m.type() === 'error' && !/503/.test(m.text()) && errors.push(`${step}: ${m.text()}`))
   return page
@@ -167,8 +169,13 @@ try {
   await btn('Add', true).click()
   await page.getByLabel('Search food').fill('test bar')
   await btn('Search packaged products').click()
-  await sees('Test Bar')
+  await btn(/Test Bar.*Acme/).waitFor()
+  await page.getByLabel('Search food').fill('slow')
+  await btn('Search packaged products').click()
+  await sees('Searching Open Food Facts')
   await page.getByLabel('Search food').fill('fail')
+  await page.waitForTimeout(900)
+  check(!(await btn(/Test Bar.*Acme/).count()), 'results for an earlier search replaced the current one')
   await btn('Search packaged products').click()
   await sees('The food database has a problem right now.')
 
