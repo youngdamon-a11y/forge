@@ -47,8 +47,40 @@ jobs:
         with:
           path: dist
 
+  # Accounts and groups, against a local copy of Firebase. Nothing here touches real accounts.
+  accounts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: npm ci
+      - name: Get a browser and the Firebase emulators
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npm install --global firebase-tools@16.0.1
+          npx playwright install --with-deps --only-shell chromium
+      - name: Check the privacy rules, then use accounts as two people
+        run: npm run e2e:cloud
+        env:
+          SHOTS: screenshots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: account-screenshots
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 7
+
   deploy:
-    needs: test
+    needs: [test, accounts]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

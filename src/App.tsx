@@ -3,11 +3,15 @@ import { useNow, useRest } from './components/Rest'
 import { Safe } from './components/Safe'
 import { Icon, Toast, toast, type IconName } from './components/ui'
 import { autoBackup } from './lib/backup'
+import { hasAccounts } from './lib/cloud/config'
 import { syncHealth } from './lib/health'
 import { useRoute } from './lib/router'
 import { setSaveErrorHandler, useStore } from './lib/store'
 import { clock } from './lib/util'
+import { AccountScreen } from './screens/Account'
+import { ClassesScreen } from './screens/Classes'
 import { AddFoodScreen, FoodScreen } from './screens/Food'
+import { CheckInScreen, GroupScreen, JoinScreen } from './screens/Group'
 import { ProgressScreen, WeightsScreen } from './screens/Progress'
 import { StartScreen } from './screens/Start'
 import { TodayScreen } from './screens/Today'
@@ -17,11 +21,11 @@ import { WorkoutScreen } from './screens/Workout'
 import { DataScreen, HealthScreen, MusicScreen, TargetsScreen, YouScreen } from './screens/You'
 
 const TABS: { to: string; label: string; icon: IconName; owns: string[] }[] = [
-  { to: '/', label: 'Today', icon: 'today', owns: [] },
+  { to: '/', label: 'Today', icon: 'today', owns: ['group', 'check-in', 'join'] },
   { to: '/train', label: 'Train', icon: 'train', owns: ['train', 'exercises', 'exercise', 'routine', 'plan', 'history', 'log', 'tools'] },
   { to: '/food', label: 'Food', icon: 'food', owns: ['food'] },
   { to: '/progress', label: 'Progress', icon: 'progress', owns: ['progress', 'weights'] },
-  { to: '/you', label: 'You', icon: 'you', owns: ['you', 'targets', 'health', 'music', 'data'] },
+  { to: '/you', label: 'You', icon: 'you', owns: ['you', 'targets', 'health', 'music', 'data', 'account', 'classes'] },
 ]
 
 setSaveErrorHandler((e) => {
@@ -97,8 +101,13 @@ export function App() {
       case 'health': return <HealthScreen />
       case 'music': return <MusicScreen />
       case 'data': return <DataScreen />
-      default: return <TodayScreen />
+      case 'classes': return <ClassesScreen />
+      case 'account': if (hasAccounts) return <AccountScreen />; break
+      case 'group': if (hasAccounts) return <GroupScreen />; break
+      case 'check-in': if (hasAccounts) return <CheckInScreen />; break
+      case 'join': if (hasAccounts) return <JoinScreen route={route} />; break
     }
+    return <TodayScreen />
   }
   const bare = name === 'workout' || name === 'start'
   return (

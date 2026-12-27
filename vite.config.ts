@@ -31,6 +31,7 @@ export default defineConfig({
         // Everything is stored on the phone, including the barcode reader, so the app opens with no signal.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'],
         maximumFileSizeToCacheInBytes: 4_000_000,
+        navigateFallbackDenylist: [/\.ics$/],
       },
     }),
   ],

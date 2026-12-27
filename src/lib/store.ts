@@ -34,6 +34,9 @@ export function emptyState(): State {
     healthDays: [],
     healthWorkouts: [],
     music: [],
+    checkIns: [],
+    classes: [],
+    group: null,
   }
 }
 
@@ -111,21 +114,29 @@ export function setState(patch: Partial<State> | ((s: State) => Partial<State>))
   return run('kv', 'readwrite', (s) => {
     for (const k of keys) s.put(snapshot[k], k)
   }).then(
-    () => undefined,
+    () => others?.postMessage('changed'),
     (e) => onSaveError(e),
   )
 }
 
 export async function replaceState(next: State): Promise<void> {
   await run('kv', 'readwrite', (s) => {
-    s.clear()
     for (const k of Object.keys(next) as (keyof State)[]) s.put(next[k], k)
   })
   state = next
   listeners.forEach((l) => l())
+  others?.postMessage('changed')
 }
 
-const subscribe = (fn: () => void) => {
+/** Small records kept next to the data that aren't part of it, such as what has been synced. */
+export const readNote = <T,>(key: string) => run<T>('kv', 'readonly', (s) => s.get(`_${key}`))
+export const writeNote = (key: string, value: unknown) => run('kv', 'readwrite', (s) => (value === null ? s.delete(`_${key}`) : s.put(value, `_${key}`)) as IDBRequest)
+
+// With Forge open in two windows, a change in one reaches the other. Otherwise the second would save over it.
+const others = typeof window !== 'undefined' && 'BroadcastChannel' in window ? new BroadcastChannel('forge') : null
+if (others) others.onmessage = () => void loadState()
+
+export const subscribe = (fn: () => void) => {
   listeners.add(fn)
   return () => listeners.delete(fn)
 }

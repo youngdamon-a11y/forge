@@ -1,0 +1,84 @@
+rules_version = '2';
+
+// Who can see what in Forge. Paste this into Firebase: Firestore, Rules, Publish.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me() { return request.auth.uid; }
+    function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com'; }
+    function now() { return request.resource.data.at == request.time; }
+    function text(value, min, max) { return value is string && value.size() >= min && value.size() <= max; }
+
+    // Everything someone logs. Only they can read or change it.
+    match /users/{uid}/pieces/{piece} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['text', 'version', 'at'])
+        && text(request.resource.data.text, 0, 1000000)
+        && request.resource.data.version is int
+        && now();
+    }
+
+    // A group of friends. Only members can see inside. The invite code lets someone in.
+    match /groups/{gid} {
+      function group() { return get(/databases/$(db)/documents/groups/$(gid)).data; }
+      function isMember(uid) { return exists(/databases/$(db)/documents/groups/$(gid)/members/$(uid)); }
+      function member() { return signedIn() && isMember(me()); }
+      function owner() { return signedIn() && group().owner == me(); }
+      function myName() { return get(/databases/$(db)/documents/groups/$(gid)/members/$(me())).data.name; }
+      function goodGroup() {
+        return request.resource.data.keys().hasOnly(['name', 'owner', 'code', 'at'])
+          && text(request.resource.data.name, 1, 40) && text(request.resource.data.code, 20, 40);
+      }
+
+      allow get: if member();
+      allow create: if signedIn() && goodGroup() && request.resource.data.owner == me() && now();
+      allow update: if owner() && goodGroup() && request.resource.data.at == resource.data.at && isMember(request.resource.data.owner);
+      allow delete: if owner();
+
+      match /members/{uid} {
+        function goodMember() {
+          return request.resource.data.keys().hasOnly(['name', 'photo', 'code', 'at'])
+            && text(request.resource.data.name, 1, 40)
+            && (request.resource.data.photo == '' || request.resource.data.photo.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/.{1,400}'));
+        }
+        allow read: if member();
+        allow create: if signedIn() && me() == uid && goodMember() && request.resource.data.code == group().code && now();
+        allow update: if signedIn() && me() == uid && goodMember()
+          && request.resource.data.code == resource.data.code && request.resource.data.at == resource.data.at;
+        allow delete: if signedIn() && (me() == uid || owner());
+      }
+
+      // Check-ins and messages. A check-in is one per person per week, because its name is the week and the person.
+      match /posts/{pid} {
+        function goodPost() {
+          return request.resource.data.keys().hasOnly(['by', 'name', 'kind', 'week', 'body', 'at'])
+            && request.resource.data.by == me()
+            && request.resource.data.name == myName()
+            && text(request.resource.data.body, 1, 6000)
+            && ((request.resource.data.kind == 'message' && request.resource.data.week == '')
+              || (request.resource.data.kind == 'check-in' && request.resource.data.week.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+                && pid == request.resource.data.week + '_' + me()));
+        }
+        allow read: if member();
+        allow create: if member() && goodPost() && now();
+        allow update: if member() && resource.data.by == me() && goodPost()
+          && request.resource.data.kind == resource.data.kind && request.resource.data.at == resource.data.at;
+        allow delete: if member() && (resource.data.by == me() || owner());
+      }
+
+      match /comments/{cid} {
+        allow read: if member();
+        allow create: if member()
+          && request.resource.data.keys().hasOnly(['post', 'by', 'name', 'text', 'at'])
+          && request.resource.data.by == me()
+          && request.resource.data.name == myName()
+          && text(request.resource.data.text, 1, 1000)
+          && text(request.resource.data.post, 1, 100)
+          && exists(/databases/$(db)/documents/groups/$(gid)/posts/$(request.resource.data.post))
+          && now();
+        allow delete: if member() && (resource.data.by == me() || owner()
+          || get(/databases/$(db)/documents/groups/$(gid)/posts/$(resource.data.post)).data.by == me());
+      }
+    }
+  }
+}

@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import { MusicBar } from '../components/Music'
-import { Confirm, Empty, Field, Icon, IconButton, Meter, NumInput, Section, Seg, Sheet, Top, toast } from '../components/ui'
+import { Confirm, Empty, Field, Icon, IconButton, Meter, NumInput, Section, Seg, Sheet, Top, toast, type IconName } from '../components/ui'
 import { exportBackup, readBackup, restoreBackup, shareText } from '../lib/backup'
+import { useAccount } from '../lib/cloud/account'
+import { hasAccounts } from '../lib/cloud/config'
 import { importHevy, workoutsCsv } from '../lib/csv'
 import { connectHealth, mergeHealth, syncHealth } from '../lib/health'
 import { importHealthExport } from '../lib/health/exportZip'
@@ -21,8 +23,11 @@ export function YouScreen() {
   const targets = useStore((s) => s.targets)
   const settings = useStore((s) => s.settings)
   const weighIns = useStore((s) => s.weighIns)
+  const classes = useStore((s) => s.classes)
+  const group = useStore((s) => s.group)
+  const { user, status } = useAccount()
   const kg = latestKg(weighIns)
-  const link = (to: string, title: string, note: string, icon: 'heart' | 'music' | 'food' | 'note') => (
+  const link = (to: string, title: string, note: string, icon: IconName) => (
     <li><button type="button" className="item" onClick={() => go(to)}><Icon name={icon} /><span className="grow"><span style={{ fontWeight: 600 }}>{title}</span><br /><span className="small muted">{note}</span></span><Icon name="right" /></button></li>
   )
   return (
@@ -35,6 +40,9 @@ export function YouScreen() {
         </button>
       ) : <Empty><p>Set a goal to get a training plan and food targets.</p><button type="button" className="btn main" onClick={() => go('/start')}>Set my goal</button></Empty>}
       <ul className="list" style={{ marginTop: 12 }}>
+        {hasAccounts && link('/account', 'Your account', !user ? 'Sign in to save everything online' : status === 'stopped' ? 'Not saving. Sign in again' : `Signed in as ${user.email}`, 'you')}
+        {hasAccounts && link('/group', 'Group and check-ins', group ? group.name : 'Check in with friends every Monday', 'note')}
+        {link('/classes', 'Gym classes', classes.length ? plural(classes.length, 'class', 'classes') : 'Bring in your bookings', 'timer')}
         {link('/targets', 'Food targets', targets ? `${targets.kcal.toLocaleString()} kcal, ${targets.p} g protein${targets.custom ? ', set by you' : ''}` : 'Not set yet', 'food')}
         {link('/health', 'Apple Health', settings.healthConnected && isNative ? `Connected${settings.healthSyncedAt ? `, synced ${dayLabel(dayKey(settings.healthSyncedAt)).toLowerCase()}` : ''}` : 'Steps, sleep, heart rate, weight', 'heart')}
         {link('/music', 'Apple Music', isNative ? 'Controls and playlists' : 'Open the app or a saved playlist', 'music')}
@@ -50,7 +58,7 @@ export function YouScreen() {
           <Field label="Daily water goal"><NumInput whole value={settings.waterMl} onChange={(n) => n && patch({ waterMl: n })} unit="ml" /></Field>
         </div>
       </Section>
-      <p className="small muted" style={{ marginTop: 20 }}>Everything you log stays on this phone. Forge gives general fitness guidance, not medical advice.</p>
+      <p className="small muted" style={{ marginTop: 20 }}>{user ? 'What you log is saved on this phone and in your account.' : 'Everything you log stays on this phone.'} Forge gives general fitness guidance, not medical advice.</p>
     </main>
   )
 }
@@ -274,6 +282,7 @@ export function MusicScreen() {
 }
 
 export function DataScreen() {
+  const { user } = useAccount()
   const settings = useStore((s) => s.settings)
   const restore = useRef<HTMLInputElement>(null)
   const hevy = useRef<HTMLInputElement>(null)
@@ -284,7 +293,7 @@ export function DataScreen() {
       <Top title="Backup and import" back="/you" />
       <section className="card stack">
         <h2>Back up</h2>
-        <p className="muted">{isNative ? 'Forge saves a copy every day in Files, under On My iPhone, then Forge. Share one to iCloud Drive to keep it safe if you lose your phone.' : 'Your data lives only on this phone. Deleting the app from your home screen deletes it too, so save a backup to iCloud Drive now and then.'}</p>
+        <p className="muted">{isNative ? 'Forge saves a copy every day in Files, under On My iPhone, then Forge. Share one to iCloud Drive to keep it safe if you lose your phone.' : user ? 'Your account keeps everything except progress photos. A backup is a second copy, with the photos in it.' : 'Your data lives only on this phone. Deleting the app from your home screen deletes it too, so save a backup to iCloud Drive now and then.'}</p>
         <button type="button" className="btn main" onClick={() => exportBackup().then((ok) => ok && toast('Backup made.'), fail)}>Save a backup</button>
         {settings.lastBackupAt && <p className="small muted">Last one: {dayLabel(dayKey(settings.lastBackupAt)).toLowerCase()}</p>}
         <input ref={restore} type="file" accept=".json,application/json" hidden onChange={async (e) => {

@@ -1,7 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Figure } from '../components/Figure'
+import { ago, Avatar, GoogleButton } from '../components/People'
 import { Empty, Icon, NumInput, Section, Sheet, toast } from '../components/ui'
 import { backupDue, exportBackup } from '../lib/backup'
+import { checkInDue } from '../lib/checkin'
+import { sessions } from '../lib/classes'
+import { useAccount } from '../lib/cloud/account'
+import { hasAccounts } from '../lib/cloud/config'
+import { loadGroup, useFeed } from '../lib/cloud/group'
 import { healthRemove, healthSaveWeight } from '../lib/health'
 import { insights } from '../lib/insights'
 import { totalOf, weightTrend } from '../lib/nutrition'
@@ -12,6 +18,8 @@ import { findExercise, nextRoutine, weekStreak } from '../lib/training'
 import type { WeighIn } from '../lib/types'
 import { addDays, dayKey, daysBetween, dayLabel, fmtKg, fromKey, plural, toKg, toUnit, trim, uid, weekStart } from '../lib/util'
 import { startWorkout } from '../lib/workout'
+import { SessionRow } from './Classes'
+import { CheckInPrompt, summary, weekLine } from './Group'
 import { MacroSummary, mealNow, Water } from './Food'
 
 export function logWeight(kg: number, date = dayKey()) {
@@ -67,6 +75,41 @@ function BackupReminder() {
   )
 }
 
+const NOT_NOW = 'forge-no-account'
+
+function SignInCard() {
+  const [hidden, setHidden] = useState(() => !!localStorage.getItem(NOT_NOW))
+  if (hidden) return null
+  return (
+    <section className="card stack" style={{ marginTop: 10 }} aria-label="Sign in">
+      <div><h2>Keep it safe</h2><p className="muted">Save everything to your own account, so it's there if you change phones.</p></div>
+      <GoogleButton />
+      <button type="button" className="link" style={{ justifySelf: 'center' }} onClick={() => { localStorage.setItem(NOT_NOW, '1'); setHidden(true) }}>Not now</button>
+    </section>
+  )
+}
+
+function GroupCard({ me }: { me: string }) {
+  const group = useStore((s) => s.group)!
+  const { feed } = useFeed()
+  useEffect(() => { void loadGroup() }, [group.id])
+  const last = feed?.posts[0]
+  const words = feed?.comments.at(-1)
+  const nameOf = (uid: string, name: string) => (uid === me ? 'You' : feed!.members.find((m) => m.uid === uid)?.name ?? name)
+  return (
+    <Section title={group.name} action={<button type="button" className="link" onClick={() => go('/group')}>Open forum</button>}>
+      <button type="button" className="card stack-s" style={{ width: '100%' }} onClick={() => go('/group')}>
+        <span>{feed ? weekLine(feed, me) : 'Check-ins and messages from your group.'}</span>
+        {last && (words && words.at > last.at
+          ? <span className="small muted clip">{nameOf(words.by, words.name)} commented: {words.text}</span>
+          : <span className="small muted clip">{nameOf(last.by, last.name)} {summary(last)}, {ago(last.at)}</span>)}
+      </button>
+    </Section>
+  )
+}
+
+const greeting = (h = new Date().getHours()) => (h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening')
+
 export function TodayScreen() {
   const s = {
     profile: useStore((x) => x.profile), active: useStore((x) => x.active), workouts: useStore((x) => x.workouts),
@@ -83,7 +126,15 @@ export function TodayScreen() {
   const total = useMemo(() => totalOf(s.foodLog.filter((e) => e.date === today)), [s.foodLog, today])
   const trend = useMemo(() => weightTrend(s.weighIns), [s.weighIns])
   const notes = useMemo(() => insights(getState()).slice(0, 3), [s.workouts, s.weighIns, s.foodLog, s.healthDays, s.targets, s.settings]) // eslint-disable-line react-hooks/exhaustive-deps
-  const remind = !s.active && backupDue(getState(), today)
+  const { user, status, syncedAt } = useAccount()
+  const group = useStore((x) => x.group)
+  const checkIns = useStore((x) => x.checkIns)
+  const due = !!user && !s.active && checkInDue({ group, checkIns }, today)
+  const classes = useStore((x) => x.classes)
+  const soon = useMemo(() => sessions(classes, today, addDays(today, 7)).slice(0, 3), [classes, today])
+  // An account that's saving does the same job as a backup.
+  const saved = user && status !== 'stopped' && !!syncedAt && Date.now() - syncedAt < 7 * 864e5
+  const remind = !s.active && !saved && backupDue(getState(), today)
   const monday = weekStart(today)
   const trained = new Set([...s.workouts, ...s.healthWorkouts].map((w) => dayKey(w.start)))
   const streak = weekStreak(s.workouts, today)
@@ -100,9 +151,14 @@ export function TodayScreen() {
   return (
     <main className="screen">
       <header className="top">
-        <h1 className="grow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+        <div className="grow">
+          {user && <p className="muted">{greeting()}{user.name && `, ${user.name.split(' ')[0]}`}</p>}
+          <h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+        </div>
+        {user && <button type="button" aria-label="Your account" onClick={() => go('/account')}><Avatar name={user.name || user.email} photo={user.photo} size={44} /></button>}
       </header>
 
+      {due && <CheckInPrompt />}
       {remind && <BackupReminder />}
 
       <section className="card next" aria-label="Next workout">
@@ -146,6 +202,10 @@ export function TodayScreen() {
         </div>
         {streak > 1 && <p className="small muted" style={{ padding: '8px 6px 0' }}>{streak} weeks in a row with a workout.</p>}
       </section>
+
+      {hasAccounts && !user && <SignInCard />}
+      {user && group && <GroupCard me={user.uid} />}
+      {soon.length > 0 && <Section title="Classes" action={<button type="button" className="link" onClick={() => go('/classes')}>See all</button>}><ul className="list">{soon.map((x) => <SessionRow key={x.id} x={x} />)}</ul></Section>}
 
       {notes.length > 0 && (
         <Section title="Worth knowing">

@@ -248,3 +248,16 @@ details[open] > summary::before { rotate: 45deg; }
 .progress-dots i.on { background: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Accounts and the group */
+.avatar { display: inline-grid; place-items: center; border-radius: 50%; overflow: hidden; background: var(--ink); color: var(--on-ink); font-weight: 680; flex: none; }
+.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.btn.google { background: #fff; color: #1f1f1f; border: 1px solid #747775; }
+.faces { display: flex; gap: 10px; flex-wrap: wrap; }
+.faces > span { border-radius: 50%; display: grid; padding: 3px; border: 2px solid var(--line); }
+.faces > .in { border-color: var(--green); }
+.words { white-space: pre-wrap; overflow-wrap: anywhere; }
+.comments { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.comments > li { display: flex; gap: 10px; align-items: flex-start; }
+.comments .grow { flex: 1; min-width: 0; }
+.comments .iconbtn { width: 32px; height: 32px; color: var(--text-3); }

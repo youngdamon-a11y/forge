@@ -1,6 +1,6 @@
 # Forge
 
-A gym and food log for your iPhone. Everything you log stays on the phone: there's no account and no server.
+A gym and food log for your iPhone. It works without an account, with everything kept on the phone. Sign in with Google, and it's also saved to your own account and shared between your devices.
 
 ## Put it on your phone
 
@@ -20,6 +20,8 @@ It opens full screen and works without signal. Always use the icon rather than t
 | **Progress** | Weight trend, strength on each lift, sets per muscle, measurements and photos. After two weeks of logging it works out the calories you really burn. |
 | **Apple Health** | Steps, active energy, sleep, resting heart rate, weight and workouts. |
 | **Apple Music** | Opens Music or your saved playlists. The iPhone app version has play, pause, skip and playlists built in. |
+| **Group** | Check in every Monday with friends you invite, then read and comment on each other's week. |
+| **Classes** | Paste your gym bookings from your iPhone calendar, or add classes by hand. |
 | **Your data** | Bring your history from Hevy, back up to a file, or export a spreadsheet. |
 
 ## Web app or iPhone app
@@ -57,7 +59,17 @@ This needs the Apple Developer Program ($99 a year) but no Mac. **This route has
 
 ## Back up your data
 
-Deleting the icon from your home screen deletes the web app's data. Save a backup to iCloud Drive now and then, from **You > Backup and import**. The Today screen reminds you once a week.
+If you're signed in, your account keeps everything except progress photos.
+
+If you're not, deleting the icon from your home screen deletes the web app's data. Save a backup to iCloud Drive now and then, from **You > Backup and import**. The Today screen reminds you once a week.
+
+## Accounts and groups
+
+These use [Firebase](https://firebase.google.com), on its free plan. They stay hidden until `src/lib/cloud/config.ts` has a project in `LIVE`. The iPhone app version doesn't have them yet, because Google doesn't allow its sign-in page inside apps like this one.
+
+- `firestore.rules` decides who can see what. Paste it into Firebase under **Firestore > Rules** whenever it changes.
+- Only you can read what you log. Only members can see a group, and people need an invite to join.
+- Whoever owns the Firebase project can look up what's stored in it.
 
 ## Working on the code
 
@@ -69,6 +81,7 @@ npm run dev      # run it locally
 npm test         # sums, plans, importers
 npm run build
 npm run e2e      # uses the built app like a person would (needs Playwright)
+npm run e2e:cloud # accounts and groups, on a local copy of Firebase (needs Java 25 and firebase-tools)
 npm run ios:sync # copy the build into the Xcode project
 ```
 
@@ -76,6 +89,7 @@ Every change to `main` is tested and then goes online by itself.
 
 - `src/screens`: one file per tab
 - `src/lib`: training, nutrition, Health and storage
+- `src/lib/cloud`: accounts, syncing and groups
 - `src/data`: exercises, foods and demo poses
 - `ios/App/App/*Plugin.swift`: Apple Health, Music and Files
 

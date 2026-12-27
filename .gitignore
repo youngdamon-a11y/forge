@@ -16,3 +16,4 @@ ios/DerivedData/
 ios/capacitor-cordova-ios-plugins/
 xcuserdata/
 *.xcuserstate
+dist-cloud

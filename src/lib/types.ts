@@ -186,6 +186,33 @@ export interface Targets extends Macros {
   custom: boolean
 }
 
+/** A weekly check-in. Its id is the Monday it belongs to. */
+export interface CheckIn {
+  id: string
+  at: number
+  mood: 1 | 2 | 3 | 4
+  went: string
+  aim: string
+  /** Workouts done the week before, and how many the plan asked for. */
+  workouts: number
+  planned: number | null
+  classes: string[]
+  /** Weight change over the week before in kg, only when the person chose to share it. */
+  change: number | null
+  /** The group it was posted to. Empty until the post has gone through. */
+  postedTo: string | null
+}
+
+export interface GymClass {
+  id: string
+  name: string
+  /** The first one, when it repeats every week. */
+  start: number
+  mins: number
+  weekly: boolean
+  source: 'manual' | 'calendar'
+}
+
 export interface MusicLink {
   id: string
   name: string
@@ -225,4 +252,7 @@ export interface State {
   healthDays: HealthDay[]
   healthWorkouts: HealthWorkout[]
   music: MusicLink[]
+  checkIns: CheckIn[]
+  classes: GymClass[]
+  group: { id: string; name: string; joined: string } | null
 }
