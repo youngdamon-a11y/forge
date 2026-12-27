@@ -65,9 +65,9 @@ If you're not, deleting the icon from your home screen deletes the web app's dat
 
 ## Accounts and groups
 
-These use [Firebase](https://firebase.google.com), on its free plan. They stay hidden until `src/lib/cloud/config.ts` has a project in `LIVE`. The iPhone app version doesn't have them yet, because Google doesn't allow its sign-in page inside apps like this one.
+These use [Firebase](https://firebase.google.com), on its free plan. `LIVE` in `src/lib/cloud/config.ts` says which project. Its values are public in any web app. `firestore.rules` is what keeps people's data private. The iPhone app version doesn't have them yet, because Google doesn't allow its sign-in page inside apps like this one.
 
-- To set up a project, open [the setup notebook](https://colab.research.google.com/github/youngdamon-a11y/forge/blob/main/setup.ipynb) and press play, or run the command at the top of `setup.py` in Cloud Shell. It lists your Google projects, lets you pick one that nothing else uses, makes the database, loads the rules and turns on Google sign-in. Then put the line it prints into `LIVE`.
+- To set up a project, open [the setup notebook](https://colab.research.google.com/github/youngdamon-a11y/forge/blob/main/setup.ipynb) and press play, or run the command at the top of `setup.py` in Cloud Shell. It lists your Google projects, lets you pick one that nothing else uses, makes the database, loads the rules and turns on Google sign-in. It prints the project's name. The values for `LIVE` are then at `https://firestore.googleapis.com/v1/projects/NAME/databases/(default)/documents/public/app`.
 - `firestore.rules` decides who can see what. Run the setup again whenever it changes.
 - Only you can read what you log. Only members can see a group, and people need an invite to join.
 - Whoever owns the Firebase project can look up what's stored in it.

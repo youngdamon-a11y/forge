@@ -12,9 +12,14 @@ export interface CloudConfig {
 
 /**
  * Forge's own Firebase project. These values only say which project to talk to and are meant to be public.
- * What keeps people's data private is firestore.rules. While this is null, everything to do with accounts is hidden.
+ * What keeps people's data private is firestore.rules. If this is null, everything to do with accounts is hidden.
  */
-const LIVE: CloudConfig | null = null
+const LIVE: CloudConfig | null = {
+  apiKey: 'AIzaSyBSgYYl5r9BOIDFwfCrzod-hC5sNLEUaUY',
+  projectId: 'project-3478cd10-93f6-473d-8b3',
+  appId: '1:660086873688:web:58bafc3efed42bb862b42d',
+  clientId: '660086873688-cgt5fnn3coci18ogcuqiu27go52iquff.apps.googleusercontent.com',
+}
 
 const fromTests = import.meta.env.VITE_CLOUD as string | undefined
 export const cloudConfig: CloudConfig | null = fromTests ? (JSON.parse(fromTests) as CloudConfig) : LIVE

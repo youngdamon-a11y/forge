@@ -41,6 +41,7 @@ export function explain(e: unknown): { text: string; later: boolean } {
   if (/resource-exhausted/.test(c)) return { text: "Google's free daily limit has been reached. Saving starts again tomorrow, and nothing is lost.", later: true }
   if (/permission-denied/.test(c)) return { text: "Your account wouldn't allow that.", later: false }
   if (/unauthenticated|user-token|user-disabled|user-not-found/.test(c)) return { text: 'Sign in again to keep saving.', later: false }
+  if (/invalid-credential|invalid-idp|missing-or-invalid-nonce|account-exists/.test(c)) return { text: "Google didn't accept that sign-in. Try again.", later: false }
   return { text: (e as Error)?.message || 'Something went wrong.', later: false }
 }
 export const isDenied = (e: unknown) => (e as { code?: string })?.code === 'permission-denied'
