@@ -57,7 +57,7 @@ This needs the Apple Developer Program ($99 a year) but no Mac. **This route has
 
 ## Back up your data
 
-Deleting the icon from your home screen deletes the web app's data. Save a backup to iCloud Drive now and then, from **You > Backup and import**.
+Deleting the icon from your home screen deletes the web app's data. Save a backup to iCloud Drive now and then, from **You > Backup and import**. The Today screen reminds you once a week.
 
 ## Working on the code
 

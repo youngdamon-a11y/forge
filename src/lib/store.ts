@@ -17,6 +17,7 @@ export function emptyState(): State {
       healthConnected: false,
       healthSyncedAt: null,
       lastBackupAt: null,
+      backupSkipped: null,
     },
     targets: null,
     active: null,

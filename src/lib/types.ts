@@ -203,6 +203,8 @@ export interface Settings {
   healthConnected: boolean
   healthSyncedAt: number | null
   lastBackupAt: number | null
+  /** The day the backup reminder was put off. It comes back the next day. */
+  backupSkipped: string | null
 }
 
 export interface State {

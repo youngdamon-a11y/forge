@@ -299,6 +299,36 @@ try {
     }
   }
 
+  say('backup reminder')
+  const reminder = other.getByRole('region', { name: 'Backup reminder' })
+  const inDays = async (n) => {
+    await other.clock.setFixedTime(Date.now() + n * 864e5)
+    await other.goto(URL_ + '#/')
+    await other.reload()
+    await other.getByRole('region', { name: 'This week' }).waitFor()
+  }
+  await inDays(0)
+  await other.getByRole('button', { name: 'Log weight' }).click()
+  await other.getByLabel('Weight', { exact: true }).fill('81')
+  await other.getByRole('button', { name: 'Save', exact: true }).click()
+  await other.getByText('Weight logged.').waitFor()
+  check(!(await reminder.count()), 'reminder shown on the day of a backup')
+  await inDays(6)
+  check(!(await reminder.count()), 'reminder shown before a week was up')
+  await inDays(8)
+  await reminder.getByText('Your last backup was 8 days ago.').waitFor()
+  if (shots) await other.screenshot({ path: `${shots}/backup-reminder.png` })
+  await reminder.getByRole('button', { name: 'Not today' }).click()
+  await reminder.waitFor({ state: 'detached' })
+  await other.waitForTimeout(300) // Saving takes a moment. Reloading in the same instant as the tap would cut it off.
+  await other.reload()
+  await other.getByRole('region', { name: 'This week' }).waitFor()
+  check(!(await reminder.count()), 'reminder came back the same day')
+  await inDays(9)
+  await other.evaluate(() => { navigator.canShare = () => false })
+  await Promise.all([other.waitForEvent('download'), reminder.getByRole('button', { name: 'Back up now' }).click()])
+  await reminder.waitFor({ state: 'detached' })
+
   say('works offline')
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.reload()

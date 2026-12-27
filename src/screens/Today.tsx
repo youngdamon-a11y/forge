@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Figure } from '../components/Figure'
 import { Empty, Icon, NumInput, Section, Sheet, toast } from '../components/ui'
+import { backupDue, exportBackup } from '../lib/backup'
 import { healthRemove, healthSaveWeight } from '../lib/health'
 import { insights } from '../lib/insights'
 import { totalOf, weightTrend } from '../lib/nutrition'
@@ -9,7 +10,7 @@ import { go } from '../lib/router'
 import { getState, setState, useStore } from '../lib/store'
 import { findExercise, nextRoutine, weekStreak } from '../lib/training'
 import type { WeighIn } from '../lib/types'
-import { addDays, dayKey, dayLabel, fmtKg, fromKey, plural, toKg, toUnit, trim, uid, weekStart } from '../lib/util'
+import { addDays, dayKey, daysBetween, dayLabel, fmtKg, fromKey, plural, toKg, toUnit, trim, uid, weekStart } from '../lib/util'
 import { startWorkout } from '../lib/workout'
 import { MacroSummary, mealNow, Water } from './Food'
 
@@ -49,6 +50,23 @@ export function WeightSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
+function BackupReminder() {
+  const last = useStore((s) => s.settings.lastBackupAt)
+  const save = () => exportBackup().then((ok) => ok && toast('Backup made.'), (e: Error) => toast(e.message || "The backup didn't save. Try again."))
+  return (
+    <section className="card stack" style={{ marginBottom: 10 }} aria-label="Backup reminder">
+      <div>
+        <h2>Time to back up</h2>
+        <p className="muted">{last ? `Your last backup was ${daysBetween(dayKey(last), dayKey())} days ago.` : "You haven't saved a backup yet."} Choose Save to Files, then iCloud Drive.</p>
+      </div>
+      <div className="cols2">
+        <button type="button" className="btn" onClick={() => void save()}>Back up now</button>
+        <button type="button" className="btn" onClick={() => void setState((s) => ({ settings: { ...s.settings, backupSkipped: dayKey() } }))}>Not today</button>
+      </div>
+    </section>
+  )
+}
+
 export function TodayScreen() {
   const s = {
     profile: useStore((x) => x.profile), active: useStore((x) => x.active), workouts: useStore((x) => x.workouts),
@@ -65,6 +83,7 @@ export function TodayScreen() {
   const total = useMemo(() => totalOf(s.foodLog.filter((e) => e.date === today)), [s.foodLog, today])
   const trend = useMemo(() => weightTrend(s.weighIns), [s.weighIns])
   const notes = useMemo(() => insights(getState()).slice(0, 3), [s.workouts, s.weighIns, s.foodLog, s.healthDays, s.targets, s.settings]) // eslint-disable-line react-hooks/exhaustive-deps
+  const remind = !s.active && backupDue(getState(), today)
   const monday = weekStart(today)
   const trained = new Set([...s.workouts, ...s.healthWorkouts].map((w) => dayKey(w.start)))
   const streak = weekStreak(s.workouts, today)
@@ -83,6 +102,8 @@ export function TodayScreen() {
       <header className="top">
         <h1 className="grow">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
       </header>
+
+      {remind && <BackupReminder />}
 
       <section className="card next" aria-label="Next workout">
         {s.active ? (

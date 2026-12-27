@@ -4,6 +4,7 @@ import { EXERCISES } from '../src/data/exercises'
 import { FOODS } from '../src/data/foods'
 import { poseAt } from '../src/components/Figure'
 import { ANIMS } from '../src/data/poses'
+import { backupDue } from '../src/lib/backup'
 import { importHevy, parseCsv, parseHevyDate, workoutsCsv } from '../src/lib/csv'
 import { mergeDays, mergeHealth } from '../src/lib/health'
 import { importHealthExport, unionMs } from '../src/lib/health/exportZip'
@@ -306,6 +307,23 @@ describe('Hevy import', () => {
     expect(workoutsCsv(got.workouts, got.newExercises).split('\n')).toHaveLength(4)
   })
   it('rejects other files', () => expect(() => importHevy('a,b\n1,2', [], [])).toThrow(/isn't a Hevy export/))
+})
+
+it('reminds you to back up once a week, only when there is something new', () => {
+  const state = (weighIns: WeighIn[], settings = {}) => ({ ...emptyState(), weighIns, settings: { ...emptyState().settings, ...settings } })
+  expect(backupDue(emptyState(), '2026-03-20')).toBe(false)
+  const first = [weigh('2026-03-02', 80)]
+  expect(backupDue(state(first), '2026-03-08')).toBe(false)
+  expect(backupDue(state(first), '2026-03-09')).toBe(true)
+  expect(backupDue(state([{ ...first[0], source: 'health' }]), '2026-03-09')).toBe(false)
+  // Backed up late one evening: due from the morning a week later, if anything has been logged since.
+  const saved = { lastBackupAt: new Date(2026, 2, 9, 22).getTime() }
+  expect(backupDue(state(first, saved), '2026-03-30')).toBe(false)
+  const more = [...first, weigh('2026-03-12', 79)]
+  expect(backupDue(state(more, saved), '2026-03-15')).toBe(false)
+  expect(backupDue(state(more, saved), '2026-03-16')).toBe(true)
+  expect(backupDue(state(more, { ...saved, backupSkipped: '2026-03-16' }), '2026-03-16')).toBe(false)
+  expect(backupDue(state(more, { ...saved, backupSkipped: '2026-03-16' }), '2026-03-17')).toBe(true)
 })
 
 it('uses local dates for day keys', () => expect(dayKey(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05'))
