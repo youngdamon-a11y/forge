@@ -67,8 +67,8 @@ If you're not, deleting the icon from your home screen deletes the web app's dat
 
 These use [Firebase](https://firebase.google.com), on its free plan. They stay hidden until `src/lib/cloud/config.ts` has a project in `LIVE`. The iPhone app version doesn't have them yet, because Google doesn't allow its sign-in page inside apps like this one.
 
-- To set up a project, open [Cloud Shell](https://shell.cloud.google.com) and run the command at the top of `setup.sh`. It lists your Google projects, lets you pick one that nothing else uses, makes the database, loads the rules and turns on Google sign-in. Then put the line it prints into `LIVE`.
-- `firestore.rules` decides who can see what. Run `setup.sh` again whenever it changes.
+- To set up a project, open [the setup notebook](https://colab.research.google.com/github/youngdamon-a11y/forge/blob/main/setup.ipynb) and press play, or run the command at the top of `setup.py` in Cloud Shell. It lists your Google projects, lets you pick one that nothing else uses, makes the database, loads the rules and turns on Google sign-in. Then put the line it prints into `LIVE`.
+- `firestore.rules` decides who can see what. Run the setup again whenever it changes.
 - Only you can read what you log. Only members can see a group, and people need an invite to join.
 - Whoever owns the Firebase project can look up what's stored in it.
 

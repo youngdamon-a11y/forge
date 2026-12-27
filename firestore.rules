@@ -18,7 +18,7 @@ service cloud.firestore {
         && now();
     }
 
-    // Which project the app talks to, as in any web app's code. Written by setup.sh. Nothing personal.
+    // Which project the app talks to, as in any web app's code. Written by setup.py. Nothing personal.
     match /public/app {
       allow get: if true;
     }
