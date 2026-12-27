@@ -18,6 +18,11 @@ service cloud.firestore {
         && now();
     }
 
+    // Which project the app talks to, as in any web app's code. Written by setup.sh. Nothing personal.
+    match /public/app {
+      allow get: if true;
+    }
+
     // A group of friends. Only members can see inside. The invite code lets someone in.
     match /groups/{gid} {
       function group() { return get(/databases/$(db)/documents/groups/$(gid)).data; }

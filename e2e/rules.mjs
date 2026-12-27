@@ -37,6 +37,11 @@ const [ann, bob, cat, anon] = await Promise.all([person('ann'), person('bob'), p
 const now = serverTimestamp()
 const piece = (o = {}) => ({ text: '[]', version: 1, at: now, ...o })
 
+// The app's public settings
+await yes('anyone reads the public settings', () => getDoc(anon.at('public', 'app')))
+await no('change the public settings', () => setDoc(ann.at('public', 'app'), { apiKey: 'x' }))
+await no('list everything public', () => getDocs(ann.all('public')))
+
 // Private data
 await yes('save my own data', () => setDoc(ann.at('users', ann.uid, 'pieces', 'workouts.2026-12'), piece()))
 await yes('read my own data', () => getDocs(ann.all('users', ann.uid, 'pieces')))

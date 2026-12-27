@@ -1,0 +1,2 @@
+# The short way to run Forge's account setup: curl -L https://youngdamon-a11y.github.io/forge/go | bash
+bash <(curl -fsSL https://raw.githubusercontent.com/youngdamon-a11y/forge/main/setup.sh) </dev/tty
