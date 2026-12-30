@@ -1,5 +1,6 @@
 import type { Muscle, State } from './types'
 import { muscleLabel } from '../data/exercises'
+import { blastFor } from './blast'
 import { bestOf, findExercise, sessionsFor, weeklySets } from './training'
 import { canCut, totalOf, weeklyChange } from './nutrition'
 import { addDays, dayKey, daysBetween, fmtKg, mean, weekStart } from './util'
@@ -31,8 +32,8 @@ export function insights(s: State, today = dayKey()): Insight[] {
     if (low[1] < 6) {
       const n = Math.round(low[1])
       out.push({
-        id: 'low-muscle', tone: 'note', to: `/exercises?muscle=${low[0]}`,
-        text: `${muscleLabel(low[0])} got ${n === 0 ? 'no sets' : n === 1 ? '1 set' : `${n} sets`} last week. Around 10 is a good weekly target.`,
+        id: 'low-muscle', tone: 'note', to: `/blast/${blastFor(low[0])}`,
+        text: `${muscleLabel(low[0])} got ${n === 0 ? 'no sets' : n === 1 ? '1 set' : `${n} sets`} last week. Around 10 is a good weekly target, and a Quick Blast would help.`,
       })
     }
   }
@@ -75,7 +76,7 @@ export function insights(s: State, today = dayKey()): Insight[] {
   for (const id of recent) {
     const ex = findExercise(id, s.customExercises)
     if (ex.kind !== 'weight') continue
-    const past = sessionsFor(id, done)
+    const past = sessionsFor(id, done).filter((x) => !x.exercise.blast)
     if (past.length < 6) continue
     const best = past.map((x) => bestOf(x.exercise.sets).e1rm)
     if (Math.max(...best.slice(0, 4)) <= Math.max(...best.slice(4)) * 1.001) {

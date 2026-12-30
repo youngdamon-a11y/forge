@@ -57,6 +57,8 @@ export interface WorkoutExercise {
   repHi: number
   /** True when this exercise runs straight into the next one with no rest. */
   superset?: boolean
+  /** Part of a Quick Blast, so it's lighter with short rests. Its weights are compared with other blasts only. */
+  blast?: boolean
   sets: SetEntry[]
 }
 
@@ -78,6 +80,7 @@ export interface RoutineExercise {
   repHi: number
   restSec: number
   superset?: boolean
+  blast?: boolean
 }
 
 export interface Routine {

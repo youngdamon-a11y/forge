@@ -167,6 +167,25 @@ export function suggestNext(
   }
 }
 
+/**
+ * A blast compares itself with earlier blasts, and everything else with everything else. Otherwise a light, short-rest set
+ * of curls would lower the weight suggested for the next heavy day.
+ */
+export function likeForLike(sessions: Session[], blast: boolean): Session[] {
+  const same = sessions.filter((s) => !!s.exercise.blast === blast)
+  return same.length ? same : sessions
+}
+
+/** What to try in a blast. The first time, it works back from your usual weight to something you can do for more reps. */
+export function suggestBlast(ex: Exercise, sessions: Session[], repLo: number, repHi: number, unit: Unit): Suggestion | null {
+  const same = likeForLike(sessions, true)
+  const best = same[0] && !same[0].exercise.blast && ex.kind === 'weight' && ex.id !== 'pullup-a' ? bestOf(same[0].exercise.sets).e1rm : 0
+  if (!best) return suggestNext(ex, same, repLo, repHi, unit)
+  const step = increment(ex, unit)
+  const kg = Math.max(step, Math.floor((best / (1 + repHi / 30)) * 0.9 / step + 1e-6) * step)
+  return { kg, reps: repLo, why: `Rests are short, so try ${trim(toUnit(kg, unit))} ${unit} for ${repLo} to ${repHi} reps.` }
+}
+
 export interface WarmUp {
   kg: number
   reps: number
@@ -205,6 +224,9 @@ export function platesFor(total: number, bar: number, unit: Unit): PlateLoad {
   }
   return { side, short: Math.max(0, +(left * 2).toFixed(2)) }
 }
+
+/** A Quick Blast done on its own is an extra. One added to the end of a workout doesn't change what that workout is. */
+export const isBlast = (w: Workout): boolean => !!w.exercises[0]?.blast
 
 /** Hard sets per muscle for the week starting on this Monday. Helper muscles count as half a set. */
 export function weeklySets(workouts: Workout[], custom: Exercise[], monday: string): Map<Muscle, number> {

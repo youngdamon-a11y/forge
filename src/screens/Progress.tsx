@@ -5,7 +5,7 @@ import { MUSCLES } from '../data/exercises'
 import { weeklyChange, weightTrend } from '../lib/nutrition'
 import { go } from '../lib/router'
 import { deletePhoto, listPhotos, savePhoto, setState, useStore, type Photo } from '../lib/store'
-import { bestOf, findExercise, sessionsFor, weeklySets } from '../lib/training'
+import { bestOf, findExercise, isBlast, sessionsFor, weeklySets } from '../lib/training'
 import type { Measurement } from '../lib/types'
 import { addDays, dayKey, dayLabel, daysBetween, fmtKg, toUnit, trim, uid, weekStart } from '../lib/util'
 import { deleteWeight, WeightSheet } from './Today'
@@ -36,6 +36,7 @@ export function ProgressScreen() {
   const weeks = useMemo(() => {
     const n = new Map<string, number>()
     for (const w of workouts) {
+      if (isBlast(w)) continue
       const k = weekStart(dayKey(w.start))
       n.set(k, (n.get(k) ?? 0) + 1)
     }
@@ -86,7 +87,7 @@ export function ProgressScreen() {
 
       {workouts.length > 0 && (
         <>
-          <Section title="Workouts per week"><div className="card"><Columns data={weeks} goal={profile?.daysPerWeek} label="Workouts per week" /></div></Section>
+          <Section title="Workouts per week"><div className="card"><Columns data={weeks} goal={profile?.daysPerWeek} label="Workouts per week" />{workouts.some(isBlast) && <p className="small muted" style={{ marginTop: 8 }}>Quick Blasts are extras, so they aren't counted here. Their sets are counted below.</p>}</div></Section>
           <Section title="Hard sets per muscle">
             <div className="card stack">
               <Seg label="Week" value={week} onChange={setWeek} options={[{ id: 0, label: 'This week' }, { id: 1, label: 'Last week' }]} />

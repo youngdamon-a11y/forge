@@ -5,16 +5,18 @@ import { FOODS } from '../src/data/foods'
 import { poseAt } from '../src/components/Figure'
 import { ANIMS } from '../src/data/poses'
 import { backupDue } from '../src/lib/backup'
+import { AREAS, blastFor, buildBlast, LENGTHS, nextMix } from '../src/lib/blast'
 import { importHevy, parseCsv, parseHevyDate, workoutsCsv } from '../src/lib/csv'
 import { mergeDays, mergeHealth } from '../src/lib/health'
 import { importHealthExport, unionMs } from '../src/lib/health/exportZip'
 import { parseShortcut } from '../src/lib/health/shortcut'
 import { autoTargets, fitsWhatsLeft, maintenance, measuredBurn, portion, weeklyChange, weightTrend } from '../src/lib/nutrition'
 import { toFood } from '../src/lib/off'
-import { alternatives, buildPlan, candidates } from '../src/lib/program'
+import { insights } from '../src/lib/insights'
+import { alternatives, buildPlan, candidates, routineMinutes, suits } from '../src/lib/program'
 import { emptyState } from '../src/lib/store'
-import { findExercise, newRecords, newSet, nextRoutine, oneRepMax, platesFor, sessionsFor, suggestNext, warmUps, weeklySets, weekStreak } from '../src/lib/training'
-import type { FoodEntry, Goal, Kit, Level, Profile, SetEntry, WeighIn, Workout } from '../src/lib/types'
+import { findExercise, isBlast, likeForLike, newRecords, newSet, nextRoutine, oneRepMax, platesFor, sessionsFor, suggestBlast, suggestNext, warmUps, weeklySets, weekStreak } from '../src/lib/training'
+import type { FoodEntry, Goal, Kit, Level, Muscle, Profile, SetEntry, WeighIn, Workout } from '../src/lib/types'
 import { addDays, dayKey, daysBetween, fromKey, parseClock, parseNum, toKg, toUnit, weekStart } from '../src/lib/util'
 
 const set = (kg: number | null, reps: number, extra: Partial<SetEntry> = {}): SetEntry => ({ ...newSet(), kg, reps, done: true, ...extra })
@@ -141,12 +143,79 @@ describe('plans', () => {
   it('only suggests kit you have', () => {
     for (const e of candidates('hpush', 'dumbbells', 'experienced')) expect(['dumbbell', 'bodyweight']).toContain(e.equipment)
     expect(alternatives(bench, 'bodyweight', 'new').every((e) => e.equipment === 'bodyweight')).toBe(true)
+    expect(alternatives(findExercise('curl-towel', []), 'gym', 'some').every((e) => e.muscle === 'biceps')).toBe(true)
   })
   it('rotates through the plan', () => {
     const plan = buildPlan({ goal: 'build', kit: 'gym', level: 'some', daysPerWeek: 3, sessionMin: 60 })
     expect(nextRoutine({ routines: plan, workouts: [] })!.id).toBe(plan[0].id)
     const w = { ...workout('2026-01-05', 'bench-bb', [set(1, 1)]), routineId: plan[2].id }
     expect(nextRoutine({ routines: plan, workouts: [w] })!.id).toBe(plan[0].id)
+  })
+})
+
+describe('quick blasts', () => {
+  const kits: Kit[] = ['gym', 'rack', 'dumbbells', 'bodyweight']
+  const levels: Level[] = ['new', 'some', 'experienced']
+  const blastOf = (w: Workout): Workout => ({ ...w, name: 'Biceps Blast', exercises: w.exercises.map((e) => ({ ...e, blast: true })) })
+
+  it('makes a sensible blast for every area, length, kit and level', () => {
+    for (const area of AREAS) for (const minutes of LENGTHS) for (const kit of kits) for (const level of levels) for (let mix = 0; mix < 7; mix++) {
+      const want = { minutes, kit, level, mix }
+      const b = buildBlast(area, want)
+      const tag = `${area.id} ${JSON.stringify(want)}`
+      const ids = b.exercises.map((e) => e.exerciseId)
+      expect(ids.length, tag).toBeGreaterThanOrEqual(area.id === 'calves' && kit !== 'gym' ? 1 : 2)
+      expect(new Set(ids).size, tag).toBe(ids.length)
+      expect(ids.every((x) => suits(findExercise(x, []), kit, level)), tag).toBe(true)
+      expect(b.exercises.every((e) => e.blast && e.sets >= 1 && e.sets <= 5), tag).toBe(true)
+      expect(routineMinutes(b), tag).toBeLessThanOrEqual(minutes + 5)
+      if (kit === 'gym') expect(Math.abs(routineMinutes(b) - minutes), tag).toBeLessThanOrEqual(5)
+    }
+  })
+  it('works the area it says', () => {
+    const covers: Record<string, Muscle[]> = { arms: ['biceps', 'triceps'], abs: ['core'], legs: ['quads', 'hamstrings', 'glutes', 'calves'] }
+    for (const area of AREAS) for (const id of [area.pic, ...area.groups.flat(), ...area.bare]) {
+      const ex = findExercise(id, [])
+      expect(ex.name, id).not.toBe('Deleted exercise')
+      expect([ex.muscle, ...ex.secondary].some((m) => (covers[area.id] ?? [area.id]).includes(m)), `${area.id} ${id}`).toBe(true)
+    }
+    for (const e of EXERCISES) expect(AREAS.some((a) => a.id === blastFor(e.muscle)), e.id).toBe(true)
+  })
+  it('mixes it up, and says when there is nothing else', () => {
+    const chest = AREAS.find((a) => a.id === 'chest')!
+    const want = { minutes: 20 as const, kit: 'gym' as const, level: 'some' as const, mix: 0 }
+    const next = nextMix(chest, want)!
+    expect(buildBlast(chest, { ...want, mix: next }).exercises.map((e) => e.exerciseId)).not.toEqual(buildBlast(chest, want).exercises.map((e) => e.exerciseId))
+    expect(nextMix(AREAS.find((a) => a.id === 'calves')!, { ...want, kit: 'dumbbells' })).toBeNull()
+  })
+  it('keeps light blast weights away from your main lifts', () => {
+    const heavy = workout('2026-01-05', 'curl-bb', [set(40, 8), set(40, 8)])
+    const light = blastOf(workout('2026-01-07', 'curl-bb', [set(25, 15), set(25, 15)]))
+    const curl = findExercise('curl-bb', [])
+    const all = sessionsFor('curl-bb', [heavy, light])
+    expect(suggestNext(curl, likeForLike(all, false), 8, 12, 'kg')!.kg).toBe(40)
+    // 40 kg for 8 is about 50.7 kg for one, which is 33.8 for 15, less a tenth for the short rests.
+    expect(suggestBlast(curl, sessionsFor('curl-bb', [heavy]), 12, 15, 'kg')).toMatchObject({ kg: 30, reps: 12 })
+    expect(suggestBlast(curl, all, 12, 15, 'kg')).toMatchObject({ kg: 27.5, reps: 12 })
+    expect(suggestBlast(curl, [], 12, 15, 'kg')).toBeNull()
+  })
+  it('is an extra, unless it was added to a workout', () => {
+    const main = workout('2026-01-05', 'bench-bb', [set(60, 8)])
+    const blast = blastOf(workout('2026-01-05', 'curl-db', [set(10, 12)]))
+    expect(isBlast(main)).toBe(false)
+    expect(isBlast(blast)).toBe(true)
+    expect(isBlast({ ...main, exercises: [...main.exercises, ...blast.exercises] })).toBe(false)
+    expect(isBlast({ ...main, exercises: [] })).toBe(false)
+    const plan = buildPlan({ goal: 'build', kit: 'gym', level: 'some', daysPerWeek: 3, sessionMin: 60 })
+    expect(nextRoutine({ routines: plan, workouts: [blast] })!.id).toBe(plan[0].id)
+  })
+  it('does not mistake blasts for a plateau, and points at the area that needs work', () => {
+    const at = (i: number, kg: number) => workout(addDays('2026-01-01', i), 'curl-db', [set(kg, 12)])
+    const rising = Array.from({ length: 6 }, (_, i) => at(i, 10 + i))
+    const blasts = Array.from({ length: 4 }, (_, i) => blastOf(at(7 + i, 8)))
+    const found = insights({ ...emptyState(), workouts: [...rising, ...blasts] }, '2026-01-12')
+    expect(found.some((n) => n.id === 'plateau')).toBe(false)
+    expect(AREAS.map((a) => `/blast/${a.id}`)).toContain(found.find((n) => n.id === 'low-muscle')!.to)
   })
 })
 

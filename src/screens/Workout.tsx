@@ -8,7 +8,7 @@ import { alternatives } from '../lib/program'
 import { go } from '../lib/router'
 import { setState, useStore } from '../lib/store'
 import { primeSound, startRest, tick } from '../lib/timer'
-import { findExercise, isWorking, newSet, sessionsFor, suggestNext, warmUps, workoutVolume, type Suggestion } from '../lib/training'
+import { findExercise, isWorking, likeForLike, newSet, sessionsFor, suggestBlast, suggestNext, warmUps, workoutVolume, type Suggestion } from '../lib/training'
 import type { Exercise, SetEntry, SetType, Unit, WorkoutExercise } from '../lib/types'
 import { clock, duration, fmtKg, parseClock, plural, toKg, toUnit, trim } from '../lib/util'
 import { discardWorkout, doneSets, finishWorkout, makeLift, updateActive, updateLift, updateSet } from '../lib/workout'
@@ -141,8 +141,8 @@ function Lift({ lift, ex, index, last }: { lift: WorkoutExercise; ex: Exercise; 
   const activeId = useStore((s) => s.active?.id)
   const [menu, setMenu] = useState(false)
   const [setMenuFor, setSetMenuFor] = useState<string | null>(null)
-  const past = useMemo(() => sessionsFor(ex.id, workouts.filter((w) => w.id !== activeId)), [ex.id, workouts, activeId])
-  const tip = useMemo(() => suggestNext(ex, past, lift.repLo, lift.repHi, unit), [ex, past, lift.repLo, lift.repHi, unit])
+  const past = useMemo(() => likeForLike(sessionsFor(ex.id, workouts.filter((w) => w.id !== activeId)), !!lift.blast), [ex.id, workouts, activeId, lift.blast])
+  const tip = useMemo(() => (lift.blast ? suggestBlast : suggestNext)(ex, past, lift.repLo, lift.repHi, unit), [ex, past, lift.repLo, lift.repHi, lift.blast, unit])
   const before = past[0]?.exercise.sets.filter(isWorking) ?? []
   const lifting = ex.kind === 'weight' || ex.kind === 'body'
   let n = 0
@@ -325,7 +325,7 @@ function LiftMenu({ lift, ex, index, last, tip, onClose }: { lift: WorkoutExerci
   if (view === 'swap') {
     return (
       <ExercisePicker title="Swap exercise" first={alternatives(ex, profile?.kit ?? 'gym', profile?.level ?? 'some')} onClose={onClose} onPick={(next) => {
-        updateLift(lift.id, (e) => ({ ...makeLift(next, { sets: e.sets.length, repLo: e.repLo, repHi: e.repHi, restSec: e.restSec, superset: e.superset }), id: e.id }))
+        updateLift(lift.id, (e) => ({ ...makeLift(next, { sets: e.sets.length, repLo: e.repLo, repHi: e.repHi, restSec: e.restSec, superset: e.superset, blast: e.blast }), id: e.id }))
         onClose()
       }} />
     )

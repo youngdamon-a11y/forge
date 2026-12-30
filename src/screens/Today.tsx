@@ -179,6 +179,7 @@ export function TodayScreen() {
               <button type="button" className="btn main" onClick={() => startWorkout(next)}>Start</button>
               <button type="button" className="btn" onClick={() => go(`/routine/${next.id}`)}>See exercises</button>
             </div>
+            <button type="button" className="link" style={{ justifySelf: 'center' }} onClick={() => go('/blast')}>Or do a Quick Blast on one area</button>
           </>
         ) : (
           <>

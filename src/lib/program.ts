@@ -86,18 +86,18 @@ export const KITS: { id: Kit; label: string }[] = [
   { id: 'bodyweight', label: 'Bodyweight only' },
 ]
 
+export const suits = (e: Exercise, kit: Kit, level: Level): boolean => KIT[kit].includes(e.equipment) && e.level <= LEVEL[level]
+
 export function candidates(pattern: Pattern, kit: Kit, level: Level): Exercise[] {
-  return EXERCISES.filter(
-    (e) => e.pattern === pattern && KIT[kit].includes(e.equipment) && e.level <= LEVEL[level],
-  ).sort((a, b) => a.rank - b.rank)
+  return EXERCISES.filter((e) => e.pattern === pattern && suits(e, kit, level)).sort((a, b) => a.rank - b.rank)
 }
 
 /** Same movement, best choices first, for when a machine is taken or a lift doesn't suit you. */
 export function alternatives(ex: Exercise, kit: Kit, level: Level): Exercise[] {
-  const same = candidates(ex.pattern, kit, level).filter((e) => e.id !== ex.id)
+  // 'other' is a mixed bag, not a movement.
+  const same = ex.pattern === 'other' ? [] : candidates(ex.pattern, kit, level).filter((e) => e.id !== ex.id)
   const muscle = EXERCISES.filter(
-    (e) => e.id !== ex.id && e.pattern !== ex.pattern && e.muscle === ex.muscle &&
-      e.kind !== 'cardio' && KIT[kit].includes(e.equipment) && e.level <= LEVEL[level],
+    (e) => e.id !== ex.id && e.pattern !== ex.pattern && e.muscle === ex.muscle && e.kind !== 'cardio' && suits(e, kit, level),
   ).sort((a, b) => a.rank - b.rank)
   return [...same, ...muscle].slice(0, 8)
 }

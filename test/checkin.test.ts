@@ -59,6 +59,12 @@ describe('Monday check-in', () => {
     expect(week.change).toBeLessThan(0)
     expect(lastWeek(s(), '2026-12-30')).toMatchObject({ workouts: 0, attended: [], change: null, planned: null })
   })
+  it('counts Quick Blasts as extras, not as plan workouts', () => {
+    const lift = (blast?: boolean) => ({ id: 'e', exerciseId: 'curl-db', notes: '', restSec: 45, repLo: 12, repHi: 15, sets: [], ...(blast && { blast }) })
+    const done = (id: string, name: string, exercises: ReturnType<typeof lift>[]) => ({ id, name, start: at(2026, 12, 22), end: at(2026, 12, 22, 19), notes: '', exercises })
+    const week = lastWeek({ ...emptyState(), workouts: [done('1', 'Upper A', [lift(), lift(true)]), done('2', 'Abs Blast', [lift(true)])] }, '2026-12-30')
+    expect(week).toMatchObject({ workouts: 1, attended: ['Abs Blast'] })
+  })
 })
 
 describe('coming back from Google', () => {

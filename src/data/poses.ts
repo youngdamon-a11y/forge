@@ -290,6 +290,7 @@ export const ANIMS: Record<string, Anim> = {
   ], { props: [['line', 92, 108, 110, 96], ['line', 100, 102, 100, 138], ['line', 48, 128, 62, 140]] }),
   curl: curl({ gear: 'db' }),
   'curl-cable': curl({ gear: 'handle', cable: [158, 136] }),
+  'curl-towel': curl({ cable: [86, 134] }),
   'curl-inc': side([
     { h: [104, 109], t: -35, a: [82, 117], f: [132, 134] },
     { h: [104, 109], t: -35, a: [103, 90], f: [132, 134] },

@@ -6,7 +6,7 @@ import { findExercise, isWorking, newSet, sessionsFor } from './training'
 import type { Exercise, Routine, SetEntry, Workout, WorkoutExercise } from './types'
 import { uid } from './util'
 
-export function makeLift(ex: Exercise, o: { sets?: number; repLo?: number; repHi?: number; restSec?: number; superset?: boolean } = {}): WorkoutExercise {
+export function makeLift(ex: Exercise, o: { sets?: number; repLo?: number; repHi?: number; restSec?: number; superset?: boolean; blast?: boolean } = {}): WorkoutExercise {
   const { workouts, settings } = getState()
   const last = sessionsFor(ex.id, workouts)[0]?.exercise
   const count = o.sets ?? (ex.kind === 'cardio' ? 1 : last?.sets.filter((s) => s.type !== 'warmup').length ?? 3)
@@ -18,6 +18,7 @@ export function makeLift(ex: Exercise, o: { sets?: number; repLo?: number; repHi
     repLo: o.repLo ?? last?.repLo ?? 8,
     repHi: o.repHi ?? last?.repHi ?? 12,
     superset: o.superset,
+    ...(o.blast && { blast: true }),
     sets: Array.from({ length: Math.max(1, count) }, () => newSet()),
   }
 }
@@ -39,6 +40,13 @@ export function startWorkout(routine?: Routine) {
   go('/workout')
 }
 
+/** Starts a blast on its own, or adds it to the end of the workout in progress. */
+export function startBlast(blast: Routine) {
+  if (!getState().active) return startWorkout(blast)
+  updateActive((w) => ({ ...w, exercises: [...w.exercises, ...blast.exercises.map((r) => makeLift(findExercise(r.exerciseId, []), r))] }))
+  go('/workout')
+}
+
 /** Starts a fresh session with the same exercises as an old one. */
 export function repeatWorkout(old: Workout) {
   startWorkout({
@@ -46,7 +54,7 @@ export function repeatWorkout(old: Workout) {
     name: old.name,
     exercises: old.exercises.map((e) => ({
       id: uid(), exerciseId: e.exerciseId, sets: e.sets.filter((s) => s.type !== 'warmup').length || 1,
-      repLo: e.repLo, repHi: e.repHi, restSec: e.restSec, superset: e.superset,
+      repLo: e.repLo, repHi: e.repHi, restSec: e.restSec, superset: e.superset, blast: e.blast,
     })),
   })
 }
@@ -105,7 +113,7 @@ export function routineFrom(w: Workout): Routine {
     name: w.name,
     exercises: w.exercises.map((e) => ({
       id: uid(), exerciseId: e.exerciseId, sets: e.sets.filter(isWorking).length || 1,
-      repLo: e.repLo, repHi: e.repHi, restSec: e.restSec, superset: e.superset,
+      repLo: e.repLo, repHi: e.repHi, restSec: e.restSec, superset: e.superset, blast: e.blast,
     })),
   }
 }

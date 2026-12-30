@@ -11,6 +11,7 @@ import { bestOf, findExercise, isWorking, newRecords, nextRoutine, sessionsFor, 
 import type { Muscle, Routine, RoutineExercise, Workout } from '../lib/types'
 import { clock, dayKey, dayLabel, duration, fmtKg, plural, toUnit, trim, uid } from '../lib/util'
 import { deleteWorkout, editWorkout, repeatWorkout, routineFrom, saveRoutine, startWorkout } from '../lib/workout'
+import { BlastChips } from './Blast'
 import { showSet, Stat } from './Workout'
 
 export function TrainScreen() {
@@ -59,6 +60,7 @@ export function TrainScreen() {
           </Empty>
         </Section>
       )}
+      <BlastChips />
       <Section title="Your routines" action={<button type="button" className="link" onClick={() => go('/routine/new')}>New</button>}>
         {own.length ? <ul className="list">{own.map(row)}</ul> : <Empty><p>Save any set of exercises as a routine to start it in one tap.</p></Empty>}
       </Section>
@@ -286,6 +288,26 @@ export function ExerciseScreen({ id }: { id: string }) {
   )
 }
 
+export function RoutineRows({ exercises }: { exercises: RoutineExercise[] }) {
+  const custom = useStore((s) => s.customExercises)
+  return (
+    <ul className="list">
+      {exercises.map((e) => {
+        const ex = findExercise(e.exerciseId, custom)
+        return (
+          <li key={e.id}>
+            <button type="button" className="item" onClick={() => go(`/exercise/${ex.id}`)}>
+              <Figure exercise={ex} />
+              <span className="grow"><span style={{ fontWeight: 620 }}>{ex.name}</span><br /><span className="small muted">{plural(e.sets, 'set')}{e.repHi > 0 && ` of ${e.repLo === e.repHi ? e.repLo : `${e.repLo} to ${e.repHi}`}`}{e.superset && ' · superset with next'}</span></span>
+              <Icon name="right" />
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 export function RoutineScreen({ id }: { id: string }) {
   const routines = useStore((s) => s.routines)
   const custom = useStore((s) => s.customExercises)
@@ -311,20 +333,7 @@ export function RoutineScreen({ id }: { id: string }) {
         <Top title={draft.name} back="/train"><button type="button" className="btn slim" onClick={() => setEditing(true)}>Edit</button></Top>
         <p className="muted">{plural(draft.exercises.length, 'exercise')}, about {routineMinutes(draft)} minutes</p>
         <button type="button" className="btn main wide" style={{ margin: '14px 0' }} onClick={() => startWorkout(draft)}><Icon name="play" />Start workout</button>
-        <ul className="list">
-          {draft.exercises.map((e) => {
-            const ex = findExercise(e.exerciseId, custom)
-            return (
-              <li key={e.id}>
-                <button type="button" className="item" onClick={() => go(`/exercise/${ex.id}`)}>
-                  <Figure exercise={ex} />
-                  <span className="grow"><span style={{ fontWeight: 620 }}>{ex.name}</span><br /><span className="small muted">{plural(e.sets, 'set')}{e.repHi > 0 && ` of ${e.repLo === e.repHi ? e.repLo : `${e.repLo} to ${e.repHi}`}`}{e.superset && ' · superset with next'}</span></span>
-                  <Icon name="right" />
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+        <RoutineRows exercises={draft.exercises} />
       </main>
     )
   }

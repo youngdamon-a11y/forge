@@ -1,5 +1,6 @@
 import { sessions, went } from './classes'
 import { weightTrend } from './nutrition'
+import { isBlast } from './training'
 import type { CheckIn, State } from './types'
 import { addDays, dayKey, weekStart } from './util'
 
@@ -22,10 +23,11 @@ export function lastWeek(s: State, today = dayKey()) {
   const start = trend.filter((t) => t.date < from).at(-1)
   return {
     monday, from,
-    workouts: s.workouts.filter((w) => inside(w.start)).length,
+    workouts: s.workouts.filter((w) => inside(w.start) && !isBlast(w)).length,
     planned: s.profile?.daysPerWeek ?? null,
     classes,
-    attended: classes.filter((c) => went(s, c)).map((c) => c.name),
+    /** Everything on top of the plan: classes and Quick Blasts. */
+    attended: [...classes.filter((c) => went(s, c)).map((c) => c.name), ...s.workouts.filter((w) => inside(w.start) && isBlast(w)).map((w) => w.name)],
     change: end && start && end.date >= from ? Math.round((end.trend - start.trend) * 100) / 100 : null,
   }
 }
