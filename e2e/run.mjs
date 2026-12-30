@@ -317,7 +317,7 @@ try {
     await page.goto(URL_ + '#' + path)
     await page.waitForTimeout(150)
     await fits()
-    await shot('screen' + path.replace(/\//g, '-'), path !== '/exercises')
+    await shot('screen' + path.replace(/\W+/g, '-'), path !== '/exercises')
   }
 
   say('backup and restore')
