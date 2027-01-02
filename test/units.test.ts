@@ -17,6 +17,9 @@ describe('food units', () => {
     expect(servingUnit({ label: '2 biscuits', g: 25 })).toEqual({ name: 'biscuit', g: 12.5 })
     expect(servingUnit({ label: 'Half tin', g: 200 })).toEqual({ name: 'half tin', g: 200 })
     expect(servingUnit({ label: '100 g', g: 100 })).toBeNull()
+    expect(servingUnit({ label: 'per average slice', g: 47 })).toEqual({ name: 'average slice', g: 47 })
+    expect(servingUnit({ label: 'Per 2 biscuits', g: 30 })).toEqual({ name: 'biscuit', g: 15 })
+    expect(servingUnit({ label: 'per 100 g', g: 100 })).toBeNull()
   })
   it('offers eggs for eggs, ml for drinks and oil, and grams for everything', () => {
     expect(names(food('Egg, whole'))).toEqual(['medium egg', 'large egg', 'g'])

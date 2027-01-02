@@ -19,7 +19,8 @@ const plural = (name: string): string => {
 
 /** "1 slice" is a slice, "6 nuggets" is six of a nugget, "Half tin" is a half tin. "100 g" is not a unit of its own. */
 export function servingUnit(s: Serving): FoodUnit | null {
-  const label = s.label.trim()
+  // Packets say things like "per average slice".
+  const label = s.label.trim().replace(/^(per|an?|one|each)\s+(?=\S)/i, '')
   if (/^[\d.,]+\s*(g|ml)$/i.test(label)) return null
   const m = label.match(/^(\d+(?:[.,]\d+)?)\s+(.+)$/)
   const n = m ? Number(m[1].replace(',', '.')) : 1
