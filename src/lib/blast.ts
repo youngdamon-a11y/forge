@@ -30,7 +30,7 @@ export const AREAS: Area[] = [
   },
   {
     id: 'shoulders', label: 'Shoulders', pic: 'ohp-db', bare: ['pike', 'pushup', 'climber', 'pushup-dec', 'plank'],
-    groups: [['ohp-db', 'ohp-m', 'arnold'], ['lateral-db', 'lateral-c', 'lateral-m'], ['rear-c', 'rear-m', 'rear-db'], ['front-db', 'upright']],
+    groups: [['ohp-db', 'ohp-m', 'ohp-iso', 'arnold'], ['lateral-db', 'lateral-c', 'lateral-m'], ['rear-c', 'rear-m', 'rear-db'], ['front-db', 'upright']],
   },
   {
     id: 'chest', label: 'Chest', pic: 'bench-db', bare: ['pushup', 'pushup-close', 'pushup-dec', 'dip-chest'],

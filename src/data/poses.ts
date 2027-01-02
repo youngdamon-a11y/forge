@@ -228,6 +228,10 @@ export const ANIMS: Record<string, Anim> = {
     { h: 81, len: 34, a: [27, 42], f: [11, 134] },
     { h: 81, len: 34, a: [15, 13], f: [11, 134] },
   ], { gear: 'db', eb: 1 }),
+  'ohp-m': front([
+    { h: 100, len: 34, a: [25, 62], f: [17, 134] },
+    { h: 100, len: 34, a: [17, 32], f: [17, 134] },
+  ], { gear: 'handle', eb: 1, props: [['line', 84, 108, 116, 108], ['line', 100, 108, 100, 138]] }),
   lateral: front([
     { h: 81, len: 34, a: [18, 82], f: [9, 134] },
     { h: 81, len: 34, a: [47, 46], f: [9, 134] },
