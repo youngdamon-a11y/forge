@@ -18,7 +18,7 @@ It opens full screen and works without signal. Always use the icon rather than t
 | **Quick Blast** | 10, 20 or 30 minute extras for one area, such as biceps, shoulders or abs, matched to your equipment. They don't count towards the weekly plan or change the weights suggested for your main lifts. |
 | **Calories in and out** | What you've eaten against what you've burned: resting, everyday movement and exercise. Worked out from your profile and workouts, or from Apple Watch numbers when there are any. |
 | **Exercises** | 120 exercises, each with a moving demo, steps, the common mistake and a YouTube search. Add your own too. |
-| **Food** | Calories, protein, carbs, fat and fibre. Search everyday foods, scan barcodes, save meals, and see what fits what's left today. |
+| **Food** | Calories, protein, carbs, fat and fibre. Search everyday foods, scan barcodes, save meals, and see what fits what's left today. Count food in eggs, slices, glasses, ml or grams, and add units of your own. |
 | **Progress** | Weight trend, strength on each lift, sets per muscle, measurements and photos. After two weeks of logging it works out the calories you really burn. |
 | **Apple Health** | Steps, active energy, sleep, resting heart rate, weight and workouts. |
 | **Apple Music** | Opens Music or your saved playlists. The iPhone app version has play, pause, skip and playlists built in. |

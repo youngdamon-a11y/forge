@@ -262,6 +262,9 @@ details[open] > summary::before { rotate: 45deg; }
 .comments .grow { flex: 1; min-width: 0; }
 .comments .iconbtn { width: 32px; height: 32px; color: var(--text-3); }
 
+.amount { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.amount .input { text-align: center; font-size: 22px; font-weight: 680; }
+
 /* Calories eaten and burned */
 .key::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; background: var(--ink); }
 .key.burned::before { background: var(--blue); }

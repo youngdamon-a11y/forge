@@ -104,12 +104,20 @@ export interface Serving {
   g: number
 }
 
+/** A way to count a food, such as a slice. Grams and millilitres are units too. */
+export interface FoodUnit {
+  name: string
+  g: number
+}
+
 export interface Food {
   id: string
   name: string
   brand?: string
   per100: Macros
   servings: Serving[]
+  /** What a millilitre weighs in grams, for drinks. */
+  ml?: number
   barcode?: string
   source: 'builtin' | 'off' | 'custom'
 }
@@ -125,6 +133,8 @@ export interface FoodEntry extends Macros {
   foodId?: string
   /** Missing for quick-add entries, which carry macros only. */
   grams?: number
+  /** What it was counted in. Older entries don't have one. */
+  unit?: FoodUnit
   at: number
 }
 
@@ -237,6 +247,8 @@ export interface Settings {
   lastBackupAt: number | null
   /** The day the backup reminder was put off. It comes back the next day. */
   backupSkipped: string | null
+  /** Units added by hand, by food. */
+  units?: Record<string, Serving[]>
 }
 
 export interface State {

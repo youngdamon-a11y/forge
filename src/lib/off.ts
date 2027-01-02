@@ -6,7 +6,7 @@ import type { Food } from './types'
 const PRODUCTS = 'https://world.openfoodfacts.org'
 /** Their search service. The older search page on the main site now needs an account. */
 const SEARCH = 'https://search.openfoodfacts.org'
-const FIELDS = 'code,product_name,brands,nutriments,serving_size,serving_quantity'
+const FIELDS = 'code,product_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit'
 
 interface Product {
   code?: string
@@ -15,6 +15,8 @@ interface Product {
   brands?: string | string[]
   serving_size?: string
   serving_quantity?: number | string
+  serving_quantity_unit?: string
+  product_quantity_unit?: string
   nutriments?: Record<string, number | string>
 }
 
@@ -43,6 +45,7 @@ export function toFood(p: Product): Food | null {
     brand: brandOf(p.brands),
     per100: { kcal: Math.round(kcal), p: or0(n('proteins')), c: or0(n('carbohydrates')), f: or0(n('fat')), fibre: or0(n('fiber')) },
     servings: [...servings, { label: '100 g', g: 100 }],
+    ...((p.serving_quantity_unit ?? p.product_quantity_unit) === 'ml' && { ml: 1 }),
     barcode: p.code,
     source: 'off',
   }

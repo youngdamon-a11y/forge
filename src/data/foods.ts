@@ -22,7 +22,7 @@ Cod, cooked|105|23|0|0.9|0|1 fillet=140
 Prawns, cooked|99|24|0.2|0.3|0|1 serving=100
 Mackerel, smoked|305|19|0|25|0|1 fillet=80
 Sardines, tinned|208|25|0|11.5|0|1 tin=90
-Egg, whole|143|12.6|0.7|9.5|0|1 large egg=50;2 eggs=100;3 eggs=150
+Egg, whole|131|12.6|0.3|9|0|1 medium egg=50;1 large egg=58
 Egg white|52|11|0.7|0.2|0|1 egg white=33
 Tofu, firm|144|15|3|9|2.3|1 serving=125
 Tempeh|192|20|8|11|5|1 serving=100
@@ -68,8 +68,8 @@ Mashed potato|113|2|17|4.2|1.5|1 serving=200
 Sweet potato, baked|90|2|21|0.2|3.3|1 medium=150
 Oven chips|172|2.7|28|5|2.7|1 serving=150
 French fries|312|3.4|41|15|3.8|1 medium=115
-Bread, white|265|9|49|3.2|2.7|1 slice=36;2 slices=72
-Bread, wholemeal|247|13|41|3.4|7|1 slice=40;2 slices=80
+Bread, white|265|9|49|3.2|2.7|1 slice=36
+Bread, wholemeal|247|13|41|3.4|7|1 slice=40
 Sourdough bread|250|9|49|1.5|2.7|1 slice=50
 Bagel|264|10|52|1.6|2.3|1 bagel=95
 Tortilla wrap|310|8|52|8|3|1 wrap=62

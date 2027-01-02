@@ -7,7 +7,8 @@ import { fitsWhatsLeft, portion, totalOf } from '../lib/nutrition'
 import { lookupBarcode, searchProducts } from '../lib/off'
 import { go, type Route } from '../lib/router'
 import { getState, setState, useStore } from '../lib/store'
-import type { Food, FoodEntry, Macros, Meal, SavedMeal, Targets } from '../lib/types'
+import { amount, convert, GRAMS, isMeasure, servingUnit, step, unitOf, unitsFor } from '../lib/units'
+import type { Food, FoodEntry, FoodUnit, Macros, Meal, SavedMeal, Serving, Targets } from '../lib/types'
 import { addDays, dayKey, dayLabel, plural, trim, uid } from '../lib/util'
 import { EnergyCard } from './Energy'
 
@@ -80,6 +81,7 @@ export function FoodScreen({ route }: { route: Route }) {
   const [edit, setEdit] = useState<FoodEntry | null>(null)
   const [saving, setSaving] = useState<FoodEntry[] | null>(null)
   const entries = useMemo(() => log.filter((e) => e.date === date), [log, date])
+  const known = useMemo(() => new Map([...FOODS, ...customFoods].map((f) => [f.id, f])), [customFoods])
   const yesterday = useMemo(() => log.filter((e) => e.date === addDays(date, -1)), [log, date])
   const total = totalOf(entries)
   const to = (d: string) => go(d === today ? '/food' : `/food?d=${d}`, true)
@@ -122,7 +124,7 @@ export function FoodScreen({ route }: { route: Route }) {
               <ul className="list">
                 {items.map((e) => (
                   <li key={e.id}><button type="button" className="item" onClick={() => setEdit(e)}>
-                    <span className="grow"><span className="clip" style={{ display: 'block' }}>{e.name}</span><span className="small muted">{[e.grams && `${trim(e.grams, 0)} g`, e.brand].filter(Boolean).join(' · ') || `${Math.round(e.p)} g protein`}</span></span>
+                    <span className="grow"><span className="clip" style={{ display: 'block' }}>{e.name}</span><span className="small muted">{[e.grams && amount(e.grams, unitOf(e, known.get(e.foodId ?? ''))), e.brand].filter(Boolean).join(' · ') || `${Math.round(e.p)} g protein`}</span></span>
                     <span className="tnum" style={{ fontWeight: 620 }}>{e.kcal}</span>
                   </button></li>
                 ))}
@@ -146,7 +148,7 @@ export function FoodScreen({ route }: { route: Route }) {
           <ul className="list">
             {ideas.map((p) => (
               <li key={p.food.id}><button type="button" className="item" onClick={() => {
-                const added = addEntries([{ date, meal: mealNow(), name: p.food.name, foodId: p.food.id, grams: p.grams, ...p.macros }])
+                const added = addEntries([{ date, meal: mealNow(), name: p.food.name, foodId: p.food.id, grams: p.grams, unit: unitsFor(p.food)[0], ...p.macros }])
                 toast(`${p.food.name} added.`, () => removeEntries(added))
               }}>
                 <span className="grow">{p.food.name}<br /><span className="small muted">{p.label}, {p.macros.kcal} kcal, {Math.round(p.macros.p)} g protein</span></span>
@@ -209,32 +211,78 @@ const MacroLine = ({ m }: { m: Macros }) => (
 
 export const allFoods = () => [...getState().foods, ...FOODS]
 
-function Portion({ food, start, meal: startMeal, action, onSave, children }: { food: Food; start: number; meal: Meal; action: string; onSave: (grams: number, meal: Meal) => void; children?: React.ReactNode }) {
-  const [grams, setGrams] = useState<number | null>(start)
+interface Amount {
+  grams: number
+  unit: FoodUnit
+}
+
+interface PortionProps {
+  food: Food
+  start: Amount
+  meal: Meal
+  action: string
+  onSave: (grams: number, unit: FoodUnit, meal: Meal) => void
+  children?: React.ReactNode
+}
+
+function Portion({ food, start, meal: startMeal, action, onSave, children }: PortionProps) {
+  const mine = useStore((s) => s.settings.units?.[food.id])
+  const [unit, setUnit] = useState(start.unit)
+  const [count, setCount] = useState<number | null>(start.grams / start.unit.g)
   const [meal, setMeal] = useState(startMeal)
-  const serving = food.servings[0]
-  const count = grams !== null && serving ? grams / serving.g : 0
-  const set = (n: number) => setGrams(Math.max(0, Math.round(n * 10) / 10))
+  const [adding, setAdding] = useState(false)
+  const known = unitsFor(food, mine)
+  // An entry keeps its own unit, even if the food it came from has changed since.
+  const units = known.some((u) => u.name === start.unit.name) ? known.map((u) => (u.name === start.unit.name ? start.unit : u)) : [start.unit, ...known]
+  const grams = Math.round((count ?? 0) * unit.g * 10) / 10
+  const pick = (to: FoodUnit) => {
+    setCount(convert(count || 1, unit, to))
+    setUnit(to)
+  }
+  const removable = mine?.find((s) => s.label === `1 ${unit.name}`)
+  const keep = (next: Serving[]) => void setState((s) => ({ settings: { ...s.settings, units: { ...s.settings.units, [food.id]: next } } }))
   return (
-    <form className="stack" onSubmit={(e) => { e.preventDefault(); if (grams) onSave(grams, meal) }}>
+    <div className="stack">
       {food.brand && <p className="muted">{food.brand}</p>}
-      <MacroLine m={portion(food, grams ?? 0)} />
-      {serving && (
-        <div className="between">
-          <IconButton name="minus" label="Less" className="fill" onClick={() => set(Math.max(0.5, Math.ceil(count * 2 - 1.001) / 2) * serving.g)} />
-          <span style={{ textAlign: 'center' }}><strong className="tnum">{trim(count, 2)}</strong> × {serving.label} <span className="muted">({trim(serving.g)} g)</span></span>
-          <IconButton name="plus" label="More" className="fill" onClick={() => set((Math.floor(count * 2 + 0.001) / 2 + 0.5) * serving.g)} />
-        </div>
+      <MacroLine m={portion(food, grams)} />
+      <div className="amount">
+        <IconButton name="minus" label="Less" className="fill" onClick={() => setCount(step(count ?? 0, unit, false))} />
+        <NumInput label="Amount" value={count} onChange={setCount} unit={isMeasure(unit) ? unit.name : undefined} />
+        <IconButton name="plus" label="More" className="fill" onClick={() => setCount(step(count ?? 0, unit, true))} />
+      </div>
+      <div className="chips" role="group" aria-label="Count it in" style={{ margin: '0 -18px', padding: '2px 18px' }}>
+        {units.map((u) => <button type="button" key={u.name} className="chip" aria-pressed={unit.name === u.name} onClick={() => pick(u)}>{u.name === 'g' ? 'grams' : u.name}</button>)}
+        {food.id && <button type="button" className="chip" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add a unit</button>}
+      </div>
+      {adding && <NewUnit onSave={(name, g) => {
+        keep([...(mine ?? []).filter((s) => s.label !== `1 ${name}`), { label: `1 ${name}`, g }])
+        setUnit({ name, g })
+        setCount(1)
+        setAdding(false)
+      }} />}
+      {!isMeasure(unit) && !adding && (
+        <p className="small muted between"><span>One {unit.name} is {trim(unit.g)} g{count !== 1 && grams > 0 && `, so ${trim(grams, 0)} g in all`}.</span>
+          {removable && <button type="button" className="link" onClick={() => { keep(mine!.filter((s) => s !== removable)); pick(GRAMS) }}>Remove unit</button>}</p>
       )}
-      {food.servings.length > 1 && (
-        <div className="chips" style={{ margin: '0 -18px', padding: '2px 18px' }}>
-          {food.servings.map((s) => <button type="button" key={s.label} className="chip" aria-pressed={grams === s.g} onClick={() => setGrams(s.g)}>{s.label}</button>)}
-        </div>
-      )}
-      <Field label="Amount"><NumInput value={grams} onChange={setGrams} unit="g" dp={1} /></Field>
       <Seg label="Meal" value={meal} onChange={setMeal} options={MEALS} />
-      <button className="btn main wide" disabled={!grams}>{action}</button>
+      <button type="button" className="btn main wide" disabled={!grams} onClick={() => onSave(grams, unit, meal)}>{action}</button>
       {children}
+    </div>
+  )
+}
+
+function NewUnit({ onSave }: { onSave: (name: string, g: number) => void }) {
+  const [name, setName] = useState('')
+  const [g, setG] = useState<number | null>(null)
+  const clean = name.trim().replace(/^(1|an?|one)\s+/i, '')
+  const taken = /^(g|ml|grams?)$/i.test(clean) || /^\d/.test(clean)
+  return (
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); if (clean && !taken && g) onSave(clean, g) }}>
+      <div className="cols2">
+        <Field label="Unit"><input className="input" autoFocus value={name} maxLength={20} placeholder="slice, scoop, mug" autoCapitalize="none" onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label="Weighs"><NumInput value={g} onChange={setG} unit="g" dp={1} /></Field>
+      </div>
+      <button className="btn wide" disabled={!clean || taken || !g}>Save unit</button>
     </form>
   )
 }
@@ -257,7 +305,7 @@ function EntrySheet({ entry, onClose }: { entry: FoodEntry; onClose: () => void 
   return (
     <Sheet title={entry.name} onClose={onClose}>
       {food && entry.grams
-        ? <Portion food={food} start={entry.grams} meal={entry.meal} action="Save" onSave={(grams, meal) => save({ ...entry, grams, meal, ...portion(food, grams) })}>{remove}</Portion>
+        ? <Portion food={food} start={{ grams: entry.grams, unit: unitOf(entry, food) }} meal={entry.meal} action="Save" onSave={(grams, unit, meal) => save({ ...entry, grams, unit, meal, ...portion(food, grams) })}>{remove}</Portion>
         : <div className="stack"><QuickForm start={entry} action="Save" onSave={(name, m) => save({ ...entry, name, ...m })} />{remove}</div>}
     </Sheet>
   )
@@ -284,6 +332,8 @@ function NewFood({ name, barcode, onSaved, onClose }: { name: string; barcode?: 
   const [title, setTitle] = useState(name)
   const [m, setM] = useState<Record<keyof Macros, number | null>>({ kcal: null, p: null, c: null, f: null, fibre: null })
   const [serving, setServing] = useState<number | null>(null)
+  const [one, setOne] = useState('')
+  const [per, setPer] = useState<'g' | 'ml'>('g')
   return (
     <Sheet title="New food" onClose={onClose} tall>
       <form className="stack" onSubmit={(e) => {
@@ -291,19 +341,24 @@ function NewFood({ name, barcode, onSaved, onClose }: { name: string; barcode?: 
         const food: Food = {
           id: `c:${uid()}`, name: title.trim(), barcode, source: 'custom',
           per100: { kcal: m.kcal ?? 0, p: m.p ?? 0, c: m.c ?? 0, f: m.f ?? 0, fibre: m.fibre ?? 0 },
-          servings: [...(serving ? [{ label: '1 serving', g: serving }] : []), { label: '100 g', g: 100 }],
+          servings: [...(serving ? [{ label: `1 ${one.trim() || 'serving'}`, g: serving }] : []), { label: '100 g', g: 100 }],
+          ...(per === 'ml' && { ml: 1 }),
         }
         void setState((s) => ({ foods: [food, ...s.foods] }))
         onSaved(food)
       }}>
         {barcode && <p className="muted">Barcode {barcode}. Next time you scan it, this food comes up.</p>}
         <Field label="Name"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} required /></Field>
-        <p className="small muted">Copy these from the "per 100 g" column on the label.</p>
-        <Field label="Calories per 100 g"><NumInput value={m.kcal} onChange={(v) => setM({ ...m, kcal: v })} unit="kcal" /></Field>
+        <Seg label="The label gives" value={per} onChange={setPer} options={[{ id: 'g', label: 'Per 100 g' }, { id: 'ml', label: 'Per 100 ml' }]} />
+        <p className="small muted">Copy these from the "per 100 {per}" column on the label.</p>
+        <Field label={`Calories per 100 ${per}`}><NumInput value={m.kcal} onChange={(v) => setM({ ...m, kcal: v })} unit="kcal" /></Field>
         <div className="cols2">
           {([['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat'], ['fibre', 'Fibre']] as const).map(([k, label]) => <Field key={k} label={label}><NumInput value={m[k]} onChange={(v) => setM({ ...m, [k]: v })} unit="g" dp={1} /></Field>)}
         </div>
-        <Field label="One serving, if you know it"><NumInput value={serving} onChange={setServing} unit="g" /></Field>
+        <div className="cols2">
+          <Field label="Count it in"><input className="input" value={one} maxLength={20} placeholder="egg, slice, pot" autoCapitalize="none" onChange={(e) => setOne(e.target.value)} /></Field>
+          <Field label={`One ${one.trim() || 'serving'} is`}><NumInput value={serving} onChange={setServing} unit={per} /></Field>
+        </div>
         <button className="btn main wide" disabled={!title.trim() || m.kcal === null}>Save food</button>
       </form>
     </Sheet>
@@ -325,6 +380,7 @@ export function AddFoodScreen({ route }: { route: Route }) {
   const mine = useStore((s) => s.foods)
   const log = useStore((s) => s.foodLog)
   const meals = useStore((s) => s.savedMeals)
+  const units = useStore((s) => s.settings.units)
   const [q, setQ] = useState('')
   const [tab, setTab] = useState<Tab>('recent')
   const [chosen, setChosen] = useState<Food | null>(null)
@@ -337,12 +393,12 @@ export function AddFoodScreen({ route }: { route: Route }) {
   const label = MEALS.find((m) => m.id === meal)!.label.toLowerCase()
 
   const recent = useMemo(() => {
-    const known = new Map([...mine, ...FOODS].map((f) => [f.id, f]))
-    const seen = new Map<string, { food: Food; grams: number }>()
+    const known = new Map([...FOODS, ...mine].map((f) => [f.id, f]))
+    const seen = new Map<string, { food: Food; grams: number; unit: FoodUnit }>()
     for (let i = log.length - 1; i >= 0 && seen.size < 30; i--) {
       const e = log[i]
       const food = e.foodId ? known.get(e.foodId) : undefined
-      if (food && e.grams && !seen.has(food.id)) seen.set(food.id, { food, grams: e.grams })
+      if (food && e.grams && !seen.has(food.id)) seen.set(food.id, { food, grams: e.grams, unit: unitOf(e, food) })
     }
     return [...seen.values()]
   }, [log, mine])
@@ -357,11 +413,18 @@ export function AddFoodScreen({ route }: { route: Route }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, mine])
 
-  const lastGrams = (f: Food) => recent.find((r) => r.food.id === f.id)?.grams ?? f.servings[0]?.g ?? 100
-  const add = (food: Food, grams: number, to: Meal) => {
+  /** The same as last time, or the usual serving. */
+  const usual = (f: Food): Amount => {
+    const last = recent.find((r) => r.food.id === f.id)
+    if (last) return last
+    const [unit] = unitsFor(f, units?.[f.id])
+    if (isMeasure(unit)) return { unit, grams: 100 * unit.g }
+    return { unit, grams: f.servings[0] && servingUnit(f.servings[0]) ? f.servings[0].g : unit.g }
+  }
+  const add = (food: Food, grams: number, unit: FoodUnit, to: Meal) => {
     // Keep products from the online database, so they work offline next time.
     if (food.source === 'off' && !mine.some((f) => f.id === food.id)) void setState((s) => ({ foods: [food, ...s.foods] }))
-    const added = addEntries([{ date, meal: to, name: food.name, brand: food.brand, foodId: food.id, grams, ...portion(food, grams) }])
+    const added = addEntries([{ date, meal: to, name: food.name, brand: food.brand, foodId: food.id, grams, unit, ...portion(food, grams) }])
     toast(`${food.name} added.`, () => removeEntries(added))
     setChosen(null)
     setQ('')
@@ -394,9 +457,9 @@ export function AddFoodScreen({ route }: { route: Route }) {
       toast((e as Error).message)
     }
   }
-  const row = (f: Food, grams = lastGrams(f)) => (
+  const row = (f: Food, { grams, unit }: Amount = usual(f)) => (
     <li key={f.id}><button type="button" className="item" onClick={() => setChosen(f)}>
-      <span className="grow"><span className="clip" style={{ display: 'block' }}>{f.name}</span><span className="small muted clip" style={{ display: 'block' }}>{[f.brand, `${trim(grams, 0)} g`, `${Math.round(portion(f, grams).p)} g protein`].filter(Boolean).join(' · ')}</span></span>
+      <span className="grow"><span className="clip" style={{ display: 'block' }}>{f.name}</span><span className="small muted clip" style={{ display: 'block' }}>{[f.brand, amount(grams, unit), `${Math.round(portion(f, grams).p)} g protein`].filter(Boolean).join(' · ')}</span></span>
       <span className="tnum" style={{ fontWeight: 620 }}>{portion(f, grams).kcal}</span>
     </button></li>
   )
@@ -434,7 +497,7 @@ export function AddFoodScreen({ route }: { route: Route }) {
             <button type="button" className="btn" style={{ background: 'var(--surface)' }} onClick={() => setMaking({})}>New food</button>
           </div>
           <Seg<Tab> label="Show" value={tab} onChange={setTab} options={[{ id: 'recent', label: 'Recent' }, { id: 'meals', label: 'Meals' }, { id: 'mine', label: 'My foods' }]} />
-          {tab === 'recent' && (recent.length ? <ul className="list">{recent.map((r) => row(r.food, r.grams))}</ul> : <Empty><p>Foods you log show up here, ready to add again.</p></Empty>)}
+          {tab === 'recent' && (recent.length ? <ul className="list">{recent.map((r) => row(r.food, r))}</ul> : <Empty><p>Foods you log show up here, ready to add again.</p></Empty>)}
           {tab === 'mine' && (mine.length ? <ul className="list">{mine.map((f) => row(f))}</ul> : <Empty><p>Foods you create or scan are kept here.</p></Empty>)}
           {tab === 'meals' && (meals.length ? (
             <ul className="list">
@@ -451,7 +514,7 @@ export function AddFoodScreen({ route }: { route: Route }) {
           ) : <Empty><p>Log a meal with two or more foods, then choose "Save as a meal" on the Food tab.</p></Empty>)}
         </div>
       )}
-      {chosen && <Sheet title={chosen.name} onClose={() => setChosen(null)}><Portion food={chosen} start={lastGrams(chosen)} meal={meal} action="Add" onSave={(g, m) => add(chosen, g, m)} /></Sheet>}
+      {chosen && <Sheet title={chosen.name} onClose={() => setChosen(null)}><Portion food={chosen} start={usual(chosen)} meal={meal} action="Add" onSave={(g, u, m) => add(chosen, g, u, m)} /></Sheet>}
       {quick && <Sheet title="Quick add" onClose={() => setQuick(false)}><QuickForm action="Add" onSave={(name, m) => { const added = addEntries([{ date, meal, name, ...m }]); toast(`${name} added.`, () => removeEntries(added)); setQuick(false) }} /></Sheet>}
       {making && <NewFood name={q.trim()} barcode={making.barcode} onClose={() => setMaking(null)} onSaved={(f) => { setMaking(null); setChosen(f) }} />}
       {scan && <Scanner onCode={(c) => void scanned(c)} onClose={() => setScan(false)} />}
