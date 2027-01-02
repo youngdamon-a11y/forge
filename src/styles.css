@@ -261,3 +261,14 @@ details[open] > summary::before { rotate: 45deg; }
 .comments > li { display: flex; gap: 10px; align-items: flex-start; }
 .comments .grow { flex: 1; min-width: 0; }
 .comments .iconbtn { width: 32px; height: 32px; color: var(--text-3); }
+
+/* Calories eaten and burned */
+.key::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; background: var(--ink); }
+.key.burned::before { background: var(--blue); }
+.pair { display: grid; gap: 2px; }
+.pair > span { display: block; height: 10px; }
+.pair i { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--ink); }
+.pair i.burned { background: var(--blue); }
+.dayrow { display: grid; grid-template-columns: 50px 1fr 46px; align-items: center; gap: 10px; width: 100%; min-height: 52px; text-align: left; }
+.dayrow > :last-child { text-align: right; line-height: 1.35; }
+.dayrow[aria-current] > :first-child { font-weight: 700; }

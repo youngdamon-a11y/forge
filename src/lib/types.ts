@@ -156,6 +156,8 @@ export interface HealthDay {
   date: string
   steps?: number
   activeKcal?: number
+  /** When active energy was read, if that was partway through the day. */
+  energyAt?: number
   restingHr?: number
   hrv?: number
   sleepH?: number

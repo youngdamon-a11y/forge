@@ -5,7 +5,7 @@ import { exportBackup, readBackup, restoreBackup, shareText } from '../lib/backu
 import { useAccount } from '../lib/cloud/account'
 import { hasAccounts } from '../lib/cloud/config'
 import { importHevy, workoutsCsv } from '../lib/csv'
-import { connectHealth, mergeHealth, syncHealth } from '../lib/health'
+import { connectHealth, mergeHealth, stampEnergy, syncHealth } from '../lib/health'
 import { importHealthExport } from '../lib/health/exportZip'
 import { parseShortcut, type ShortcutData } from '../lib/health/shortcut'
 import { isNative, Music } from '../lib/native'
@@ -129,7 +129,7 @@ export function HealthScreen() {
   const take = (text: string) => {
     const data: ShortcutData | null = parseShortcut(text)
     if (!data) return false
-    void setState((s) => mergeHealth(s, { days: [data.day], workouts: [], weights: data.kg ? [{ id: `sc:${data.day.date}`, at: Date.now(), kg: data.kg }] : [] }))
+    void setState((s) => mergeHealth(s, { days: stampEnergy([data.day]), workouts: [], weights: data.kg ? [{ id: `sc:${data.day.date}`, at: Date.now(), kg: data.kg }] : [] }))
     toast(`Apple Health updated for ${dayLabel(data.day.date).toLowerCase()}.`)
     return true
   }
@@ -192,7 +192,7 @@ export function HealthScreen() {
               setProgress(0)
               try {
                 const data = await importHealthExport(f, setProgress)
-                await setState((s) => mergeHealth(s, data))
+                await setState((s) => mergeHealth(s, { ...data, days: stampEnergy(data.days, f.lastModified) }))
                 toast(`Imported ${plural(data.days.length, 'day')}, ${plural(data.weights.length, 'weigh-in')} and ${plural(data.workouts.length, 'workout')}.`)
               } catch (err) {
                 toast((err as Error).message)

@@ -9,6 +9,7 @@ import { go, type Route } from '../lib/router'
 import { getState, setState, useStore } from '../lib/store'
 import type { Food, FoodEntry, Macros, Meal, SavedMeal, Targets } from '../lib/types'
 import { addDays, dayKey, dayLabel, plural, trim, uid } from '../lib/util'
+import { EnergyCard } from './Energy'
 
 export const MEALS: { id: Meal; label: string }[] = [
   { id: 'breakfast', label: 'Breakfast' },
@@ -105,6 +106,7 @@ export function FoodScreen({ route }: { route: Route }) {
       {!targets && (
         <div style={{ marginTop: 10 }}><Empty><p>Set a goal to get calorie and macro targets worked out for you.</p><button type="button" className="btn" onClick={() => go('/start')}>Set my goal</button></Empty></div>
       )}
+      <div style={{ marginTop: 10 }}><EnergyCard date={date} /></div>
       {MEALS.map((m) => {
         const items = entries.filter((e) => e.meal === m.id)
         const prev = yesterday.filter((e) => e.meal === m.id)

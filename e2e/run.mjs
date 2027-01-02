@@ -249,6 +249,22 @@ try {
   await settle()
   await shot('12-health', true)
 
+  say('calories eaten and burned')
+  await page.goto(URL_ + '#/food')
+  await btn(/Burned so far/).click()
+  await sees('What burned it')
+  await sees('From Apple Health')
+  await sees("You'll burn about")
+  const nums = (await page.locator('main .num').allTextContents()).map((t) => Number(t.replace(/\D/g, '')))
+  const [ate, burned, ...parts] = nums
+  check(ate === 911, `energy page says ${ate} eaten`)
+  check(parts.length >= 4 && Math.abs(parts.reduce((a, b) => a + b) - burned) <= 3, `burned parts ${parts.join('+')} do not make ${burned}`)
+  await fits()
+  await settle()
+  await shot('12b-energy', true)
+  await btn('Previous day', true).click()
+  await sees('No food logged for this day.')
+
   say('eight weeks of history')
   await page.evaluate(async () => {
     const db = await new Promise((r) => { const q = indexedDB.open('forge', 1); q.onsuccess = () => r(q.result) })
@@ -313,7 +329,7 @@ try {
   }
 
   say('every screen fits')
-  for (const path of ['/train', '/blast', '/blast/shoulders?min=30&kit=bodyweight', '/blast/biceps?min=20&kit=bodyweight', '/exercise/curl-towel', '/exercise/ohp-iso', '/exercise/row-iso', '/exercises', '/tools', '/history', '/plan', '/you', '/targets', '/music', '/data', '/weights', '/routine/new', '/log/h4']) {
+  for (const path of ['/train', '/energy', '/blast', '/blast/shoulders?min=30&kit=bodyweight', '/blast/biceps?min=20&kit=bodyweight', '/exercise/curl-towel', '/exercise/ohp-iso', '/exercise/row-iso', '/exercises', '/tools', '/history', '/plan', '/you', '/targets', '/music', '/data', '/weights', '/routine/new', '/log/h4']) {
     await page.goto(URL_ + '#' + path)
     await page.waitForTimeout(150)
     await fits()
@@ -335,10 +351,10 @@ try {
   await other.goto(URL_ + '#/history')
   check((await other.locator('.list .item').count()) === before, 'restored workouts do not match')
   if (shots) {
-    for (const [name, p] of [['light-today', '/'], ['light-food', '/food'], ['light-progress', '/progress'], ['light-exercise', '/exercise/squat-bb']]) {
+    for (const [name, p] of [['light-today', '/'], ['light-food', '/food'], ['light-energy', '/energy'], ['light-progress', '/progress'], ['light-exercise', '/exercise/squat-bb']]) {
       await other.goto(URL_ + '#' + p)
       await other.waitForTimeout(400)
-      await other.screenshot({ path: `${shots}/${name}.png`, fullPage: name === 'light-progress' })
+      await other.screenshot({ path: `${shots}/${name}.png`, fullPage: /progress|energy/.test(name) })
     }
   }
 

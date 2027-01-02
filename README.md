@@ -16,6 +16,7 @@ It opens full screen and works without signal. Always use the icon rather than t
 |---|---|
 | **Training** | A weekly plan for your goal, days, time and equipment. Log sets with last time's numbers beside you, a rest timer, warm-ups, supersets, a plate calculator and swaps. It tells you when to add weight. |
 | **Quick Blast** | 10, 20 or 30 minute extras for one area, such as biceps, shoulders or abs, matched to your equipment. They don't count towards the weekly plan or change the weights suggested for your main lifts. |
+| **Calories in and out** | What you've eaten against what you've burned: resting, everyday movement and exercise. Worked out from your profile and workouts, or from Apple Watch numbers when there are any. |
 | **Exercises** | 120 exercises, each with a moving demo, steps, the common mistake and a YouTube search. Add your own too. |
 | **Food** | Calories, protein, carbs, fat and fibre. Search everyday foods, scan barcodes, save meals, and see what fits what's left today. |
 | **Progress** | Weight trend, strength on each lift, sets per muscle, measurements and photos. After two weeks of logging it works out the calories you really burn. |

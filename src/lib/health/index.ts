@@ -1,4 +1,4 @@
-import { estimateKcal } from '../training'
+import { workoutKcal } from '../energy'
 import { latestKg } from '../nutrition'
 import { Health, isNative } from '../native'
 import { getState, setState } from '../store'
@@ -11,10 +11,17 @@ export function mergeDays(old: HealthDay[], fresh: HealthDay[]): HealthDay[] {
   const map = new Map(old.map((d) => [d.date, d]))
   for (const d of fresh) {
     const known = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined && v !== null))
-    map.set(d.date, { ...map.get(d.date), ...known, date: d.date })
+    const day = { ...map.get(d.date), ...known, date: d.date }
+    // A full day's energy replaces one that was read partway through.
+    if (d.activeKcal !== undefined && d.energyAt === undefined) delete day.energyAt
+    map.set(d.date, day)
   }
   return [...map.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
+
+/** Notes when today's energy was read, because the day isn't over. */
+export const stampEnergy = (days: HealthDay[], at = Date.now()): HealthDay[] =>
+  days.map((d) => (d.activeKcal !== undefined && d.date === dayKey(at) ? { ...d, energyAt: at } : d))
 
 export function mergeHealth(s: State, data: HealthImport): Partial<State> {
   const haveWeight = new Set(s.weighIns.map((w) => w.id))
@@ -45,7 +52,7 @@ export async function syncHealth(days = 14): Promise<void> {
   if (!on()) return
   const data = await Health.read({ days })
   await setState((s) => ({
-    ...mergeHealth(s, data),
+    ...mergeHealth(s, { ...data, days: stampEnergy(data.days) }),
     settings: { ...s.settings, healthSyncedAt: Date.now() },
   }))
 }
@@ -55,8 +62,8 @@ const quietly = (work: Promise<void>) => void work.catch((e) => console.warn('Ap
 
 export function healthSaveWorkout(w: Workout) {
   if (!on() || !w.end) return
-  const kg = latestKg(getState().weighIns) ?? 75
-  quietly(Health.saveWorkout({ id: w.id, start: w.start, end: w.end, name: w.name, kcal: estimateKcal(w.end - w.start, kg) }))
+  const s = getState()
+  quietly(Health.saveWorkout({ id: w.id, start: w.start, end: w.end, name: w.name, kcal: workoutKcal(w, latestKg(s.weighIns) ?? 75, s.customExercises) }))
 }
 export function healthSaveWeight(w: WeighIn) {
   if (on()) quietly(Health.saveWeight({ id: w.id, at: w.at, kg: w.kg }))

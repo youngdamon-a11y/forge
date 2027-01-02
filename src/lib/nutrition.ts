@@ -10,12 +10,20 @@ export const ACTIVITIES = [
   { id: 4, label: 'Very active', blurb: 'Physical job' },
 ] as const
 
-/** Mifflin-St Jeor resting burn, scaled by daily activity. */
-export function maintenance(p: Profile, kg: number, year = new Date().getFullYear()): number {
+/** What a body burns in a day at complete rest (Mifflin-St Jeor). */
+export function resting(p: Profile, kg: number, year = new Date().getFullYear()): number {
   const age = clamp(year - p.birthYear, 14, 100)
-  const resting = 10 * kg + 6.25 * p.heightCm - 5 * age + (p.sex === 'male' ? 5 : -161)
-  return Math.round(resting * ACTIVITY[p.activity])
+  return 10 * kg + 6.25 * p.heightCm - 5 * age + (p.sex === 'male' ? 5 : -161)
 }
+
+/** Resting burn scaled by daily activity. This is an average day, so it already allows for regular training. */
+export const maintenance = (p: Profile, kg: number, year?: number): number => Math.round(resting(p, kg, year) * ACTIVITY[p.activity])
+
+/** The part of the activity scale that stands for regular training, rather than moving around day to day. */
+const TRAINING = 0.15
+
+/** Everyday movement in a day, without exercise. */
+export const everyday = (p: Profile, rest: number): number => rest * (ACTIVITY[p.activity] - 1 - TRAINING)
 
 const ADJUST: Record<Goal, number> = { build: 1.1, lose: 0.8, strength: 1.05, fit: 1 }
 const PROTEIN: Record<Goal, number> = { build: 1.8, lose: 2, strength: 1.8, fit: 1.6 }

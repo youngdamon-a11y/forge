@@ -269,6 +269,3 @@ export function nextRoutine(s: Pick<State, 'routines' | 'workouts'>) {
   const at = last ? plan.findIndex((r) => r.id === last.routineId) : -1
   return plan[(at + 1) % plan.length]
 }
-
-/** Rough energy cost, for workouts saved without a watch: 5 METs for lifting. */
-export const estimateKcal = (ms: number, bodyKg: number): number => Math.round((ms / 3.6e6) * 5 * bodyKg)

@@ -12,6 +12,7 @@ import { AccountScreen } from './screens/Account'
 import { BlastScreen } from './screens/Blast'
 import { ClassesScreen } from './screens/Classes'
 import { AddFoodScreen, FoodScreen } from './screens/Food'
+import { EnergyScreen } from './screens/Energy'
 import { CheckInScreen, GroupScreen, JoinScreen } from './screens/Group'
 import { ProgressScreen, WeightsScreen } from './screens/Progress'
 import { StartScreen } from './screens/Start'
@@ -24,7 +25,7 @@ import { DataScreen, HealthScreen, MusicScreen, TargetsScreen, YouScreen } from 
 const TABS: { to: string; label: string; icon: IconName; owns: string[] }[] = [
   { to: '/', label: 'Today', icon: 'today', owns: ['group', 'check-in', 'join'] },
   { to: '/train', label: 'Train', icon: 'train', owns: ['train', 'exercises', 'exercise', 'routine', 'plan', 'history', 'log', 'tools', 'blast'] },
-  { to: '/food', label: 'Food', icon: 'food', owns: ['food'] },
+  { to: '/food', label: 'Food', icon: 'food', owns: ['food', 'energy'] },
   { to: '/progress', label: 'Progress', icon: 'progress', owns: ['progress', 'weights'] },
   { to: '/you', label: 'You', icon: 'you', owns: ['you', 'targets', 'health', 'music', 'data', 'account', 'classes'] },
 ]
@@ -96,6 +97,7 @@ export function App() {
       case 'log': return <LogScreen key={id} id={id} route={route} />
       case 'tools': return <ToolsScreen />
       case 'food': return id === 'add' ? <AddFoodScreen route={route} /> : <FoodScreen route={route} />
+      case 'energy': return <EnergyScreen route={route} />
       case 'progress': return <ProgressScreen />
       case 'weights': return <WeightsScreen />
       case 'you': return <YouScreen />

@@ -19,6 +19,7 @@ import type { WeighIn } from '../lib/types'
 import { addDays, dayKey, daysBetween, dayLabel, fmtKg, fromKey, plural, toKg, toUnit, trim, uid, weekStart } from '../lib/util'
 import { startWorkout } from '../lib/workout'
 import { SessionRow } from './Classes'
+import { EnergyCard } from './Energy'
 import { CheckInPrompt, summary, weekLine } from './Group'
 import { MacroSummary, mealNow, Water } from './Food'
 
@@ -231,6 +232,7 @@ export function TodayScreen() {
             <button type="button" className="btn" onClick={() => go(`/food/add?m=${mealNow()}&scan=1`)}><Icon name="barcode" />Scan</button>
           </div>
         </div>
+        <div style={{ marginTop: 10 }}><EnergyCard date={today} /></div>
       </Section>
 
       <Section title="Weight" action={latest && <button type="button" className="link" onClick={() => go('/progress')}>See trend</button>}>
