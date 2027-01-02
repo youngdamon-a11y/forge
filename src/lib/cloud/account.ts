@@ -26,6 +26,10 @@ const update = (p: Partial<Account>) => {
 export const getAccount = () => now
 export const useAccount = (): Account => useSyncExternalStore((f) => (watchers.add(f), () => watchers.delete(f)), getAccount)
 
+/** Jobs that need the account and run just before signing out. */
+const before = new Set<() => Promise<void>>()
+export const beforeSignOut = (job: () => Promise<void>) => void before.add(job)
+
 /** Jobs that need the account and run after each successful sync, such as posting a check-in written with no signal. */
 const after = new Set<() => Promise<void>>()
 export const afterSync = (job: () => Promise<void>) => void after.add(job)
@@ -156,6 +160,7 @@ export async function unsaved(): Promise<number> {
 export async function signOut() {
   update({ status: 'busy' })
   const fb = await cloud()
+  for (const job of before) await job()
   await fb.leave()
   update({ user: null, status: 'ok', problem: '', syncedAt: null })
   await forget()

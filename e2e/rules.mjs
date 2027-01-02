@@ -1,7 +1,7 @@
 // Checks who can see and change what, against a local copy of Firebase.
 // Usage: npx firebase-tools emulators:exec --project demo-forge "node e2e/rules.mjs"
 import { deleteApp, initializeApp } from 'firebase/app'
-import { connectAuthEmulator, getAuth, GoogleAuthProvider, signInAnonymously, signInWithCredential } from 'firebase/auth'
+import { connectAuthEmulator, getAuth, GoogleAuthProvider, signInAnonymously, signInWithCredential, signInWithCustomToken } from 'firebase/auth'
 import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, serverTimestamp, setDoc, setLogLevel, updateDoc } from 'firebase/firestore/lite'
 
 setLogLevel('silent') // Refusals are what we're testing for.
@@ -12,7 +12,8 @@ async function person(name, google = true) {
   apps.push(app)
   const auth = getAuth(app)
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
-  const { user } = google
+  const pass = (claims) => [{ alg: 'none', typ: 'JWT' }, { iss: 'x@demo-forge.iam.gserviceaccount.com', sub: 'x@demo-forge.iam.gserviceaccount.com', aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit', iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 600, uid: name, claims }].map((x) => Buffer.from(JSON.stringify(x)).toString('base64url')).join('.') + '.'
+  const { user } = typeof google === 'object' ? await signInWithCustomToken(auth, pass(google)) : google
     ? await signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: name + Date.now(), email: `${name}@example.com`, email_verified: true })))
     : await signInAnonymously(auth)
   const db = getFirestore(app)
@@ -109,6 +110,41 @@ await yes('the owner removes someone', () => deleteDoc(ann.at('groups', G, 'memb
 await no('a removed member reads the forum', () => getDocs(bob.all('groups', G, 'posts')))
 await no('a removed member uses the old invite', () => setDoc(bob.at('groups', G, 'members', bob.uid), badge('Bob')))
 await yes('the owner removes their post', () => deleteDoc(post(ann, `${week}_${bob.uid}`)))
+
+// Monday reminders
+const [robot, other] = await Promise.all([person('robot', { sender: true }), person('other', { team: true })])
+const phone = (o = {}) => ({ endpoint: 'https://web.push.apple.com/QOabc-_123', p256dh: 'p'.repeat(87), auth: 'a'.repeat(22), done: '', sent: '', ...o })
+const mine = (who, uid = who.uid) => who.at('reminders', uid)
+await yes('turn my reminder on', () => setDoc(mine(ann), phone()))
+await yes('an Android phone', () => setDoc(mine(cat), phone({ endpoint: 'https://fcm.googleapis.com/fcm/send/abc:def' })))
+await yes('see my reminder', () => getDoc(mine(ann)))
+await yes('mark this week as done', () => updateDoc(mine(ann), { done: week }))
+await no("see someone else's reminder", () => getDoc(mine(bob, ann.uid)))
+await no("change someone else's reminder", () => setDoc(mine(bob, ann.uid), phone()))
+await no("turn off someone else's reminder", () => deleteDoc(mine(bob, ann.uid)))
+await no('list who has reminders', () => getDocs(ann.all('reminders')))
+await no('a reminder to any website', () => setDoc(mine(bob), phone({ endpoint: 'https://evil.example/web.push.apple.com/x' })))
+await no('a reminder to a lookalike', () => setDoc(mine(bob), phone({ endpoint: 'https://web.push.apple.com.evil.example/x' })))
+await no('extra details on a reminder', () => setDoc(mine(bob), phone({ name: 'Bob' })))
+await no('a reminder without a Google account', () => setDoc(mine(anon), phone()))
+await yes('the sender lists reminders', () => getDocs(robot.all('reminders')))
+await yes('the sender notes that it was sent', () => updateDoc(mine(robot, ann.uid), { sent: week }))
+await no('the sender redirects a reminder', () => updateDoc(mine(robot, ann.uid), { endpoint: 'https://web.push.apple.com/other' }))
+await no('the sender adds a reminder', () => setDoc(mine(robot, 'new'), phone()))
+await yes('the sender makes its key', () => setDoc(robot.at('sender', 'key'), { jwk: '{}' }))
+await no('the sender replaces its key', () => setDoc(robot.at('sender', 'key'), { jwk: '{"new":1}' }))
+await yes('the sender shares its public key', () => setDoc(robot.at('public', 'push'), { key: 'k'.repeat(87) }))
+await yes('anyone reads the public key', () => getDoc(anon.at('public', 'push')))
+await no('someone replaces the public key', () => setDoc(ann.at('public', 'push'), { key: 'z'.repeat(87) }))
+await no('someone reads the private key', () => getDoc(ann.at('sender', 'key')))
+await no("the sender reads someone's data", () => getDocs(robot.all('users', ann.uid, 'pieces')))
+await no('the sender reads a group', () => getDoc(robot.at('groups', G)))
+await no('the sender reads a forum', () => getDocs(robot.all('groups', G, 'posts')))
+await no('the sender joins a group', () => setDoc(robot.at('groups', G, 'members', robot.uid), badge('Robot', { code: 'n'.repeat(28) })))
+await no('another kind of pass lists reminders', () => getDocs(other.all('reminders')))
+await no('another kind of pass reads the key', () => getDoc(other.at('sender', 'key')))
+await yes('the sender removes a phone that is gone', () => deleteDoc(mine(robot, cat.uid)))
+await yes('turn my reminder off', () => deleteDoc(mine(ann)))
 
 await Promise.all(apps.map(deleteApp))
 console.log(bad ? `${bad} of ${count} rules are wrong.` : `All ${count} privacy checks passed.`)

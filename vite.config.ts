@@ -32,6 +32,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'],
         maximumFileSizeToCacheInBytes: 4_000_000,
         navigateFallbackDenylist: [/\.ics$/],
+        importScripts: ['push.js'],
       },
     }),
   ],

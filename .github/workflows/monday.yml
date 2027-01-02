@@ -1,0 +1,36 @@
+# Sends the 10am check-in reminder on Mondays. See scripts/monday.ts.
+name: Monday reminder
+
+on:
+  schedule:
+    # GitHub often starts these late, so they start early and wait for 10am UK time. These times are UTC.
+    # Each person is only ever sent one a week, however many of these run.
+    - cron: '7,37 8 * 3-10 1'
+    - cron: '7,37 9 * 11,12,1,2 1'
+    - cron: '23 10 * * 1'
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to do
+        type: choice
+        options: [prepare, test]
+        default: prepare
+
+permissions:
+  contents: read
+  id-token: write # Lets Google check that it really is this workflow.
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node scripts/monday.ts "$WHAT"
+        env:
+          WHAT: ${{ inputs.what || 'monday' }}

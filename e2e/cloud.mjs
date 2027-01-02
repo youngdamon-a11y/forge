@@ -1,8 +1,10 @@
 // Two people and three devices using accounts and a group, against a local copy of Firebase. Only Google's sign-in page is faked.
 // Usage: npm run e2e:cloud   (needs Java 25 and firebase-tools)
 import { spawn, spawnSync } from 'node:child_process'
+import { createDecipheriv, createECDH, hkdfSync } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { main as remind } from '../scripts/monday.ts'
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright')
 const shots = process.env.SHOTS
@@ -27,6 +29,7 @@ const PEOPLE = { damon: { sub: `d${run}`, name: 'Damon Young', email: `damon${ru
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
 let visits = 0
 
+const everyone = new Set()
 /** A device. `who` is the Google account its owner picks. */
 async function device(who, scheme = 'dark') {
   const ctx = await browser.newContext({ ...devices['iPhone 15'], defaultBrowserType: undefined, colorScheme: scheme, permissions: ['clipboard-read', 'clipboard-write'], locale: 'en-GB', timezoneId: 'Europe/London' })
@@ -43,8 +46,24 @@ async function device(who, scheme = 'dark') {
   page.on('pageerror', (e) => errors.push(`${step}: ${e.message}`))
   page.on('console', (m) => m.type() === 'error' && !/40[03]|ERR_INTERNET_DISCONNECTED|Failed to fetch|Firestore/.test(m.text()) && errors.push(`${step}: ${m.text()}`))
   await page.addInitScript(() => { navigator.share = undefined })
+  // The browser here can't reach a real push service, so the phone's address is made up. Everything after that is real.
+  const secret = createECDH('prime256v1')
+  secret.generateKeys()
+  const address = { endpoint: `https://web.push.apple.com/${who}-${Math.random().toString(36).slice(2)}`, keys: { p256dh: secret.getPublicKey('base64url'), auth: 'c29tZS1zZWNyZXQtMTIzNA' } }
+  await page.addInitScript((a) => {
+    // This browser refuses all notifications, so the answer to its question is made up too.
+    Object.defineProperty(Notification, 'permission', { get: () => localStorage.getItem('test-allow') ?? 'default' })
+    Notification.requestPermission = async () => { localStorage.setItem('test-allow', 'granted'); return 'granted' }
+    const sub = () => localStorage.getItem('test-push') ? { endpoint: a.endpoint, toJSON: () => a, unsubscribe: async () => { localStorage.removeItem('test-push'); return true } } : null
+    PushManager.prototype.getSubscription = async () => sub()
+    PushManager.prototype.subscribe = async (o) => {
+      if (!o.userVisibleOnly || o.applicationServerKey.length !== 65) throw new Error('wrong way to subscribe')
+      localStorage.setItem('test-push', '1')
+      return sub()
+    }
+  }, address)
   const d = {
-    who, page, ctx, cancel: false,
+    who, page, ctx, address, secret, cancel: false,
     go: (path) => page.goto(`${HOME}#${path}`),
     btn: (name, exact = false) => page.getByRole('button', { name, exact }),
     sees: (text) => page.getByText(text).first().waitFor(),
@@ -74,10 +93,41 @@ async function device(who, scheme = 'dark') {
     },
     shot: async (name, full = false) => { last = page; if (shots) { await page.waitForTimeout(3400); await page.screenshot({ path: `${shots}/${name}.png`, fullPage: full }) } },
   }
+  everyone.add(d)
   return d
 }
+/** What a phone does with a sealed message. */
+function unseal(box, d) {
+  const from = box.subarray(21, 86)
+  const derive = (key, salt, info, size) => Buffer.from(hkdfSync('sha256', key, salt, info, size))
+  const key = derive(d.secret.computeSecret(from), Buffer.from(d.address.keys.auth, 'base64url'), Buffer.concat([Buffer.from('WebPush: info\0'), d.secret.getPublicKey(), from]), 32)
+  const open = createDecipheriv('aes-128-gcm', derive(key, box.subarray(0, 16), 'Content-Encoding: aes128gcm\0', 16), derive(key, box.subarray(0, 16), 'Content-Encoding: nonce\0', 12))
+  open.setAuthTag(box.subarray(-16))
+  return JSON.parse(Buffer.concat([open.update(box.subarray(86, -16)), open.final()]).toString().slice(0, -1))
+}
+/** Runs the real sender against the local database. Returns what each phone was sent. */
+async function send(what, now) {
+  const sent = []
+  const result = await remind({
+    what, clock: () => now ?? Date.now(), sleep: async (ms) => { if (now) now += ms }, log: () => {}, firestore: 'http://127.0.0.1:8080', project: 'demo-forge',
+    fetch: (url, init) => {
+      if (!String(url).startsWith('https://')) return fetch(url, init)
+      const d = [...everyone].find((x) => x.address.endpoint === url)
+      sent.push({ who: d.who, ...unseal(Buffer.from(init.body), d).notification })
+      return Promise.resolve(new Response('', { status: 201 }))
+    },
+    signIn: async () => {
+      const t = Math.floor(Date.now() / 1000)
+      const robot = 'forge-monday@demo-forge.iam.gserviceaccount.com'
+      const token = `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ iss: robot, sub: robot, aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit', iat: t, exp: t + 600, uid: 'monday-reminders', claims: { sender: true } })}.`
+      const r = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=fake', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, returnSecureToken: true }) })
+      return (await r.json()).idToken
+    },
+  })
+  return { ...result, sent }
+}
 /** What the database really holds, seen as its administrator. */
-const admin = async (path) => (await fetch(`http://127.0.0.1:8080/v1/projects/demo-forge/databases/(default)/documents/${path}`, { headers: { authorization: 'Bearer owner' } })).json()
+const admin = async (path, method = 'GET') => (await fetch(`http://127.0.0.1:8080/v1/projects/demo-forge/databases/(default)/documents/${path}`, { method, headers: { authorization: 'Bearer owner' } })).json()
 
 try {
   for (let i = 0; ; i++) {
@@ -86,6 +136,9 @@ try {
   const phone = await device('damon')
   const mac = await device('damon', 'light')
   const sam = await device('sam')
+
+  // Left behind by rules.mjs.
+  for (const d of ['public/push', 'sender/key']) await admin(d, 'DELETE')
 
   say('sign in on a phone that already has data')
   await phone.weigh(82)
@@ -172,6 +225,24 @@ try {
   await sam.sees(/, Sam/)
   await sam.sees('No weigh-ins yet')
 
+  say('turn on the Monday reminder')
+  await phone.go('/group')
+  await phone.sees('Nothing here yet.')
+  await phone.not('Monday reminder') // Hidden until the sender has been set up.
+  await send('prepare')
+  for (const d of [phone, sam]) {
+    await d.go('/group')
+    await d.page.reload()
+    await d.page.getByLabel('Monday reminder').check()
+    await d.sees("You'll get a reminder on Mondays at 10am.")
+  }
+  await phone.page.reload()
+  await phone.sees('Monday reminder')
+  check(await phone.page.getByLabel('Monday reminder').isChecked(), 'the reminder switched itself off')
+  await phone.shot('c06b-reminder')
+  const hello = await send('test')
+  check(hello.sent.length === 1 && hello.sent[0].who === 'sam' && hello.sent[0].title === 'Reminders are working', `test reminder: ${JSON.stringify(hello)}`)
+
   say('check in on Monday')
   const monday = new Date()
   monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7 || 7))
@@ -187,6 +258,13 @@ try {
   await phone.btn('Check in', true).click()
   await phone.sees('Good week')
   await phone.sees(/1 of 2 checked in this week. Waiting for Sam/)
+
+  say('the reminder goes only to whoever has not checked in')
+  for (let i = 0; i < 20 && !JSON.stringify(await admin('reminders')).includes(`"done":{"stringValue":"2`); i++) await new Promise((r) => setTimeout(r, 250))
+  const both = await Promise.all([send('monday', monday.getTime()), send('monday', monday.getTime())])
+  const early = { failed: both[0].failed + both[1].failed, sent: [...both[0].sent, ...both[1].sent] }
+  check(!early.failed && early.sent.map((x) => x.who).join() === 'sam' && early.sent[0].navigate.endsWith('/#/check-in'), `reminded: ${JSON.stringify(early)}`)
+  check((await send('monday', monday.getTime() + 9e6)).sent.length === 0, 'reminded twice')
 
   say('a friend reads it and comments')
   await sam.at(monday)
@@ -258,6 +336,8 @@ try {
   await sam.btn('Continue').click()
   await sam.btn('Join Gym crew').click()
   await sam.sees('This invite no longer works.')
+  const reminders = async () => (await admin('reminders')).documents?.length ?? 0
+  check((await reminders()) === 1, 'someone who was removed still gets reminders')
 
   say('sign out, and someone else signs in on the same phone')
   await phone.go('/account')
@@ -266,6 +346,7 @@ try {
   await phone.btn('Sign out and clear this phone').click()
   await phone.sees('Signed out.')
   await phone.sees('No weigh-ins yet')
+  check((await reminders()) === 0, 'still sending reminders to a phone that signed out')
   phone.who = 'sam'
   await phone.signIn()
   await phone.go('/')

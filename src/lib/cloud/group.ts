@@ -3,6 +3,7 @@ import { toast } from '../../components/ui'
 import { getState, setState } from '../store'
 import { dayKey, weekStart } from '../util'
 import { afterSync, cloud, getAccount, sync } from './account'
+import { stopReminder } from './reminder'
 import type { Feed, Member } from './firebase'
 
 export type { Comment, Feed, Member, Post } from './firebase'
@@ -19,6 +20,7 @@ export const useFeed = (): Held => useSyncExternalStore((f) => (watchers.add(f),
 const gone = async () => {
   update({ feed: null, problem: '', busy: false, at: 0 })
   await setState({ group: null })
+  void stopReminder(true)
   toast("You're no longer in that group.")
 }
 
@@ -86,7 +88,10 @@ export async function joinGroup(id: string, code: string): Promise<'joined' | 'e
 
 export async function leaveGroup(): Promise<boolean> {
   const ok = await act((fb) => fb.leaveGroup(gid(), uid()).then(() => setState({ group: null })))
-  if (ok) update({ feed: null, at: 0 })
+  if (ok) {
+    update({ feed: null, at: 0 })
+    void stopReminder(true)
+  }
   return ok
 }
 
@@ -101,6 +106,7 @@ afterSync(async () => {
   for (const c of waiting) {
     try {
       await fb.postCheckIn(group.id, user.uid, c)
+      await fb.markDone(user.uid, c.id)
     } catch (e) {
       if (fb.isDenied(e)) return gone()
       throw e

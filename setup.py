@@ -1,5 +1,5 @@
 """Sets up everything Forge needs for accounts and groups, in your own free Google project:
-a private database in London, the privacy rules, and Sign in with Google.
+a private database in London, the privacy rules, Sign in with Google, and the Monday reminder.
 
 From a phone or computer, open this and press play:
   https://colab.research.google.com/github/youngdamon-a11y/forge/blob/main/setup.ipynb
@@ -7,7 +7,7 @@ Or in Google Cloud Shell:
   curl -sL https://youngdamon-a11y.github.io/forge/go | bash
 
 It lists your Google projects and only offers ones that no other app keeps its data or sign-in in.
-Nothing already in a project is deleted, and it's safe to run again.
+Nothing already in a project is deleted, and it's safe to run again: it skips whatever is already done.
 """
 import json
 import re
@@ -27,7 +27,11 @@ FIRESTORE = 'https://firestore.googleapis.com/v1/'
 RULES_API = 'https://firebaserules.googleapis.com/v1/'
 IDENTITY = 'https://identitytoolkit.googleapis.com/'
 USAGE = 'https://serviceusage.googleapis.com/v1/'
-SERVICES = ['firebase', 'firestore', 'firebaserules', 'identitytoolkit']
+IAM = 'https://iam.googleapis.com/v1/'
+SERVICES = ['firebase', 'firestore', 'firebaserules', 'identitytoolkit', 'iam', 'iamcredentials', 'sts']
+# The one thing allowed to send Monday reminders: this workflow, in this repository, on its main branch.
+REPO = '1514023170'
+WORKFLOW = 'youngdamon-a11y/forge/.github/workflows/monday.yml@refs/heads/main'
 
 
 class Stop(Exception):
@@ -216,6 +220,61 @@ def publish_rules(g, project):
         g.call('POST', f'{RULES_API}projects/{project}/releases', release, project=project)
 
 
+def settle(g, *args, **kw):
+    """Something only just made can look missing for a few seconds."""
+    for wait in (3, 5, 10, 15, 20, None):
+        try:
+            return g.patiently(*args, **kw)
+        except Refused as e:
+            if wait is None or e.status not in (400, 404):
+                raise
+            time.sleep(wait)
+
+
+def allow_reminders(g, project):
+    """Lets Forge's own GitHub job sign in to send the Monday reminder, without a password stored anywhere.
+    The account it uses has no powers in the project. The privacy rules let it see where to send reminders, and nothing else."""
+    number = g.patiently('GET', f'{FIREBASE}v1beta1/projects/{project}', project=project)['projectNumber']
+    robot = f'forge-monday@{project}.iam.gserviceaccount.com'
+    pools = f'projects/{number}/locations/global/workloadIdentityPools'
+    provider = {
+        'displayName': 'Forge reminders',
+        'oidc': {'issuerUri': 'https://token.actions.githubusercontent.com'},
+        'attributeMapping': {'google.subject': 'assertion.sub', 'attribute.repository_id': 'assertion.repository_id'},
+        'attributeCondition': f"assertion.repository_id == '{REPO}' && assertion.workflow_ref == '{WORKFLOW}'",
+    }
+
+    def make(url, body, job=True):
+        try:
+            made = settle(g, 'POST', IAM + url, body, project=project)
+            if job:
+                g.finish(IAM, made, project)
+            return True
+        except Refused as e:
+            if e.status != 409:
+                raise
+            return False  # Already there from an earlier run.
+
+    make(f'projects/{project}/serviceAccounts', {'accountId': 'forge-monday', 'serviceAccount': {'displayName': 'Forge Monday reminders'}}, job=False)
+    make(f'{pools}?workloadIdentityPoolId=forge-github', {'displayName': 'Forge on GitHub'})
+    if not make(f'{pools}/forge-github/providers?workloadIdentityPoolProviderId=reminders', provider):
+        job = g.patiently('PATCH', f'{IAM}{pools}/forge-github/providers/reminders?updateMask=attributeMapping,attributeCondition,oidc', provider, project=project)
+        g.finish(IAM, job, project)
+    settle(g, 'POST', f'{IAM}projects/{project}/serviceAccounts/{robot}:setIamPolicy', {'policy': {'bindings': [
+        {'role': 'roles/iam.workloadIdentityUser', 'members': [f'principalSet://iam.googleapis.com/{pools}/forge-github/attribute.repository_id/{REPO}']},
+        {'role': 'roles/iam.serviceAccountTokenCreator', 'members': [f'serviceAccount:{robot}']},
+    ]}}, project=project)
+
+
+def signs_in(g, project):
+    """True when an earlier run already finished turning on Sign in with Google. It's left alone then."""
+    try:
+        held = g.call('GET', f'{FIRESTORE}projects/{project}/databases/(default)/documents/public/app', project=project)
+        return bool(held['fields']['clientId']['stringValue'])
+    except (Refused, KeyError):
+        return False
+
+
 def not_ours(g, project):
     """True when the database's rules were written by someone else."""
     try:
@@ -230,7 +289,7 @@ def not_ours(g, project):
 
 def set_up(g, project, started):
     print(f'\nSetting up {project}. This takes a minute or two.')
-    print('1 of 5  Switching on what it needs')
+    print('1 of 6  Switching on what it needs')
     wanted = ('POST', f'{USAGE}projects/{project}/services:batchEnable', {'serviceIds': [f'{s}.googleapis.com' for s in SERVICES]})
     payer = project
     try:
@@ -240,7 +299,7 @@ def set_up(g, project, started):
         job = g.call(*wanted)
     g.finish(USAGE, job, payer)
 
-    print('2 of 5  Registering the app')
+    print('2 of 6  Registering the app')
     try:
         g.patiently('GET', f'{FIREBASE}v1beta1/projects/{project}', project=project)
     except Refused as e:
@@ -268,13 +327,23 @@ def set_up(g, project, started):
         g.finish(f'{FIREBASE}v1beta1/', g.patiently('POST', f'{FIREBASE}v1beta1/projects/{project}/webApps', {'displayName': APP_NAME}, project=project), project)
         app = forge_app(g, project)
 
-    print('3 of 5  Creating your database in London')
+    print('3 of 6  Updating the privacy rules' if existing else '3 of 6  Creating your database in London')
     if not existing:
         job = g.patiently('POST', f'{FIRESTORE}projects/{project}/databases?databaseId=(default)', {'type': 'FIRESTORE_NATIVE', 'locationId': 'europe-west2', 'databaseEdition': 'STANDARD'}, project=project)
         g.finish(FIRESTORE, job, project)
     publish_rules(g, project)
 
-    print('4 of 5  Turning on Sign in with Google')
+    if existing and signs_in(g, project):
+        print('4 of 6  Sign in with Google is already on')
+        print('5 of 6  Nothing to check')
+    else:
+        turn_on_google(g, project, app)
+    print('6 of 6  Allowing Monday reminders')
+    allow_reminders(g, project)
+
+
+def turn_on_google(g, project, app):
+    print('4 of 6  Turning on Sign in with Google')
     google = {'publicDisplayName': 'Forge', 'oauthRedirectUris': [APP]}
     email = email_of(g)
     if email:
@@ -285,7 +354,7 @@ def set_up(g, project, started):
     }, project=project)
     g.finish(f'{FIREBASE}v1beta1/', job, project)
 
-    print('5 of 5  Checking it')
+    print('5 of 6  Checking it')
     key = g.call('GET', f'{FIREBASE}v1beta1/projects/-/webApps/{app}/config', project=project)['apiKey']
     client = ''
     for _ in range(10):

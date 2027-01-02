@@ -70,7 +70,10 @@ If you're not, deleting the icon from your home screen deletes the web app's dat
 These use [Firebase](https://firebase.google.com), on its free plan. `LIVE` in `src/lib/cloud/config.ts` says which project. Its values are public in any web app. `firestore.rules` is what keeps people's data private. The iPhone app version doesn't have them yet, because Google doesn't allow its sign-in page inside apps like this one.
 
 - To set up a project, open [the setup notebook](https://colab.research.google.com/github/youngdamon-a11y/forge/blob/main/setup.ipynb) and press play, or run the command at the top of `setup.py` in Cloud Shell. It lists your Google projects, lets you pick one that nothing else uses, makes the database, loads the rules and turns on Google sign-in. It prints the project's name. The values for `LIVE` are then at `https://firestore.googleapis.com/v1/projects/NAME/databases/(default)/documents/public/app`.
-- `firestore.rules` decides who can see what. Run the setup again whenever it changes.
+- `firestore.rules` decides who can see what. Run the setup again whenever it changes. It finds the same project and skips what's already done.
+- **Monday reminder:** `.github/workflows/monday.yml` runs `scripts/monday.ts`, which sends a notification at 10am UK time to everyone who turned it on and hasn't checked in. Google lets that one workflow in by checking with GitHub who it is, so no password is stored. It can see where to send reminders and nothing else.
+- After running the setup, run **Actions > Monday reminder > Run workflow** once with **prepare**. The switch then appears in the app, under the group. **test** sends one to whoever turned it on last.
+- GitHub pauses scheduled jobs after 60 days without a change to a public repository. To start it again, open **Actions > Monday reminder** and choose **Enable workflow**.
 - Only you can read what you log. Only members can see a group, and people need an invite to join.
 - Whoever owns the Firebase project can look up what's stored in it.
 

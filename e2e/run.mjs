@@ -39,7 +39,7 @@ let step = 'start'
 const say = (s) => { step = s; console.log('·', s) }
 
 async function open(scheme = 'dark') {
-  const ctx = await browser.newContext({ ...devices['iPhone 15'], defaultBrowserType: undefined, colorScheme: scheme, permissions: ['camera', 'clipboard-read', 'clipboard-write'], locale: 'en-GB', timezoneId: 'Europe/London' })
+  const ctx = await browser.newContext({ ...devices['iPhone 15'], defaultBrowserType: undefined, colorScheme: scheme, permissions: ['camera', 'clipboard-read', 'clipboard-write', 'notifications'], locale: 'en-GB', timezoneId: 'Europe/London' })
   await ctx.route('https://*.openfoodfacts.org/**', async (r) => {
     const product = { code: '5000159461122', product_name: 'Test Bar', brands: 'Acme', serving_quantity: 50, serving_size: '50 g', nutriments: { 'energy-kcal_100g': 480, proteins_100g: 9, carbohydrates_100g: 60, fat_100g: 23, fiber_100g: 2 } }
     const url = r.request().url()
@@ -429,8 +429,44 @@ try {
   await Promise.all([other.waitForEvent('download'), reminder.getByRole('button', { name: 'Back up now' }).click()])
   await reminder.waitFor({ state: 'detached' })
 
-  say('works offline')
+  say('a reminder arrives')
   await page.evaluate(() => navigator.serviceWorker.ready)
+  const worker = page.context().serviceWorkers()[0] ?? await page.context().waitForEvent('serviceworker')
+  const shown = await worker.evaluate(async () => {
+    const seen = []
+    self.registration.showNotification = async (title, o) => { seen.push({ title, ...o }) }
+    const arrive = async (data) => {
+      const waits = []
+      const e = new PushEvent('push', { data })
+      e.waitUntil = (p) => waits.push(p)
+      self.dispatchEvent(e)
+      await Promise.all(waits)
+    }
+    await arrive(JSON.stringify({ web_push: 8030, notification: { title: 'Time for your Monday check-in', body: 'How did it go?', navigate: 'https://example.com/#/check-in' } }))
+    await arrive('not what we expect')
+    return seen
+  })
+  check(shown.length === 2 && shown[0].body === 'How did it go?' && shown[0].tag === 'forge-check-in' && shown[1].title === 'Time for your Monday check-in', `reminders shown: ${JSON.stringify(shown)}`)
+  const opened = await worker.evaluate(async (home) => {
+    const went = []
+    const tap = async (data, windows) => {
+      self.clients.matchAll = async () => windows
+      self.clients.openWindow = async (u) => { went.push(`new ${u}`) }
+      const waits = []
+      const e = new Event('notificationclick')
+      e.notification = { data, close() {} }
+      e.waitUntil = (p) => waits.push(p)
+      self.dispatchEvent(e)
+      await Promise.all(waits)
+    }
+    await tap(`${home}#/check-in`, [])
+    await tap(`${home}#/check-in`, [{ navigate: async (u) => { went.push(`same ${u}`) }, focus: async () => { went.push('focus') } }])
+    await tap('https://evil.example/', [])
+    return went.map((x) => x.replace(home, 'HOME'))
+  }, URL_)
+  check(opened.join() === 'new HOME#/check-in,same HOME#/check-in,focus,new HOME', `tapping it went to ${opened}`)
+
+  say('works offline')
   await page.reload()
   await page.waitForFunction(() => navigator.serviceWorker.controller)
   await page.context().setOffline(true)

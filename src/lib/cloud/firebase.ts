@@ -89,8 +89,21 @@ async function removeAll(refs: DocumentReference[]) {
 export async function deleteAccount(uid: string, group: string | null) {
   if (group) await leaveGroup(group, uid)
   await removeAll((await getDocs(pieces(uid))).docs.map((d) => d.ref))
+  await removeReminder(uid)
   if (auth.currentUser?.uid === uid) await deleteUser(auth.currentUser)
 }
+
+// Monday reminders. Until the setup has been run with the rules for them, Google refuses these, which means there are none.
+
+const refusedMeansNone = (e: unknown) => { if (isDenied(e)) return null; throw e }
+const reminder = (uid: string) => doc(db, 'reminders', uid)
+export const pushKey = (): Promise<string | null> => getDoc(doc(db, 'public', 'push')).then((d) => d.data()?.key ?? null, refusedMeansNone)
+/** The phone it goes to, or null when it's off. */
+export const reminderFor = (uid: string): Promise<string | null> => getDoc(reminder(uid)).then((d) => d.data()?.endpoint ?? null, refusedMeansNone)
+export const removeReminder = (uid: string) => deleteDoc(reminder(uid)).catch(refusedMeansNone)
+export const saveReminder = (uid: string, phone: { endpoint: string; p256dh: string; auth: string }, done: string) => setDoc(reminder(uid), { ...phone, done, sent: '' })
+/** Nobody gets reminded about a week they've already done. */
+export const markDone = (uid: string, week: string) => updateDoc(reminder(uid), { done: week }).catch((e) => { if (!isDenied(e) && (e as { code?: string }).code !== 'not-found') throw e })
 
 // Groups
 

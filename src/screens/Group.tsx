@@ -8,6 +8,7 @@ import {
   type Comment, type Feed, type Member, type Post,
 } from '../lib/cloud/group'
 import { cloudConfig } from '../lib/cloud/config'
+import { useReminder } from '../lib/cloud/reminder'
 import { go, type Route } from '../lib/router'
 import { getState, setState, useStore } from '../lib/store'
 import type { CheckIn, Unit } from '../lib/types'
@@ -51,6 +52,7 @@ export function GroupScreen() {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [people, setPeople] = useState(false)
+  const reminder = useReminder()
   useEffect(() => { void loadGroup(true) }, [group?.id, user?.uid])
 
   if (!user || !group) return <NoGroup signedIn={!!user} />
@@ -59,6 +61,7 @@ export function GroupScreen() {
     <main className="screen">
       <Top title={group.name} back="/">{feed && <button type="button" className="btn slim" style={{ background: 'var(--surface)' }} onClick={() => void share(feed)}><Icon name="plus" />Invite</button>}</Top>
       {due && <CheckInPrompt />}
+      <MondayReminder {...reminder} />
       {feed && me ? (
         <>
           <button type="button" className="card stack" style={{ width: '100%' }} onClick={() => setPeople(true)} aria-label="See who's in the group">
@@ -83,6 +86,18 @@ export function GroupScreen() {
         : <p className="muted" role="status">{busy ? 'Loading…' : ''}</p>}
       {people && feed && me && <People feed={feed} me={me} onClose={() => setPeople(false)} />}
     </main>
+  )
+}
+
+function MondayReminder({ state, busy, change }: ReturnType<typeof useReminder>) {
+  if (state === 'hidden') return null
+  return (
+    <label className="card between" style={{ marginBottom: 10 }}>
+      <span>Monday reminder<br /><span className="small muted">{state === 'blocked'
+        ? "Notifications are off for Forge. Turn them on in your phone's Settings, under Notifications, then Forge."
+        : "A notification at 10am, unless you've already checked in."}</span></span>
+      {state !== 'blocked' && <input type="checkbox" className="switch" checked={state === 'on'} disabled={busy} onChange={(e) => void change(e.target.checked)} />}
+    </label>
   )
 }
 

@@ -8,6 +8,9 @@ service cloud.firestore {
     function now() { return request.resource.data.at == request.time; }
     function text(value, min, max) { return value is string && value.size() >= min && value.size() <= max; }
 
+    // The scheduled job that sends Monday reminders. It gets in by a different door from people, so it can't see anything they log.
+    function sender() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'custom' && request.auth.token.sender == true; }
+
     // Everything someone logs. Only they can read or change it.
     match /users/{uid}/pieces/{piece} {
       allow read, delete: if signedIn() && me() == uid;
@@ -21,6 +24,30 @@ service cloud.firestore {
     // Which project the app talks to, as in any web app's code. Written by setup.py. Nothing personal.
     match /public/app {
       allow get: if true;
+    }
+
+    // Lets phones check that a reminder really comes from Forge.
+    match /public/push {
+      allow get: if true;
+      allow create, update: if sender() && request.resource.data.keys().hasOnly(['key']) && text(request.resource.data.key, 80, 100);
+    }
+    match /sender/key {
+      allow get, create: if sender();
+    }
+
+    // Where to send someone's Monday reminder, which weeks they've done, and the last one sent.
+    match /reminders/{uid} {
+      function goodReminder() {
+        return request.resource.data.keys().hasOnly(['endpoint', 'p256dh', 'auth', 'done', 'sent'])
+          && request.resource.data.endpoint.matches('https://([a-z0-9-]+[.])*(push[.]apple[.]com|fcm[.]googleapis[.]com|push[.]services[.]mozilla[.]com|notify[.]windows[.]com)/.{1,900}')
+          && text(request.resource.data.p256dh, 80, 100) && text(request.resource.data.auth, 16, 40)
+          && text(request.resource.data.done, 0, 10) && text(request.resource.data.sent, 0, 10);
+      }
+      allow get: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid && goodReminder();
+      allow list: if sender();
+      allow update: if sender() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sent']) && text(request.resource.data.sent, 0, 10);
+      allow delete: if sender() || (signedIn() && me() == uid);
     }
 
     // A group of friends. Only members can see inside. The invite code lets someone in.
