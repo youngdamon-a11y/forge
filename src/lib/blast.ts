@@ -38,7 +38,7 @@ export const AREAS: Area[] = [
   },
   {
     id: 'back', label: 'Back', pic: 'pulldown', bare: ['row-inv', 'backext', 'pullup', 'chinup'],
-    groups: [['pulldown', 'pullup', 'pulldown-cg'], ['row-c', 'row-db', 'row-cs', 'row-m'], ['pullover', 'backext'], ['shrug-db', 'chinup']],
+    groups: [['pulldown', 'pullup', 'pulldown-cg'], ['row-c', 'row-db', 'row-cs', 'row-m', 'row-iso'], ['pullover', 'backext'], ['shrug-db', 'chinup']],
   },
   {
     id: 'abs', label: 'Abs', pic: 'crunch-c', bare: ['deadbug', 'plank', 'crunch', 'legraise', 'sideplank', 'climber', 'russian'],

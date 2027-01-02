@@ -313,7 +313,7 @@ try {
   }
 
   say('every screen fits')
-  for (const path of ['/train', '/blast', '/blast/shoulders?min=30&kit=bodyweight', '/blast/biceps?min=20&kit=bodyweight', '/exercise/curl-towel', '/exercise/ohp-iso', '/exercises', '/tools', '/history', '/plan', '/you', '/targets', '/music', '/data', '/weights', '/routine/new', '/log/h4']) {
+  for (const path of ['/train', '/blast', '/blast/shoulders?min=30&kit=bodyweight', '/blast/biceps?min=20&kit=bodyweight', '/exercise/curl-towel', '/exercise/ohp-iso', '/exercise/row-iso', '/exercises', '/tools', '/history', '/plan', '/you', '/targets', '/music', '/data', '/weights', '/routine/new', '/log/h4']) {
     await page.goto(URL_ + '#' + path)
     await page.waitForTimeout(150)
     await fits()
